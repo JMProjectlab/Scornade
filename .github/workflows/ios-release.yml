@@ -1,0 +1,172 @@
+# Fabrique et envoie une version iOS à App Store Connect, depuis un Mac de
+# GitHub.
+#
+# Pourquoi : le Mac de l'atelier est en macOS 12 et n'a que les Command Line
+# Tools — `xcodebuild` n'y existe pas, et aucun Xcode récent ne s'y installe.
+# Le seul Mac avec Xcode disponible est celui du runner. Ce workflow y fait
+# donc ce que faisait Xcode : archiver, signer, exporter, envoyer.
+#
+# La signature est *automatique* : le certificat de distribution et le profil
+# sont fabriqués par Apple à la demande, authentifiés par la clé API App Store
+# Connect. Aucun certificat n'est exporté d'un trousseau, aucun .p12 n'est
+# versionné.
+#
+# Ce workflow n'envoie que le build. La soumission à l'examen — choisir le
+# build, remplir les nouveautés, répondre au questionnaire — se fait ensuite
+# sur le site d'App Store Connect. Apple ne l'automatise pas pour un compte
+# individuel sans accord supplémentaire.
+#
+# Secrets attendus (dépôt → Settings → Secrets and variables → Actions) :
+#   ASC_API_KEY_P8      contenu du fichier AuthKey_<KeyID>.p8, tel quel
+#   ASC_API_KEY_ID      identifiant de la clé, 10 caractères
+#   ASC_API_ISSUER_ID   Issuer ID du compte, un UUID
+#   GOOGLE_SERVICE_INFO_PLIST   le GoogleService-Info.plist réel, en base64
+#
+# Le dernier n'est pas un secret au sens strict — il part dans chaque copie de
+# l'app — mais il reste hors du dépôt, comme pour la compilation.
+
+name: Soumission iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Archiver et valider sans envoyer le build"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que les secrets sont présents
+        env:
+          P8: ${{ secrets.ASC_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          FIREBASE_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          manque=""
+          [ -n "$P8" ] || manque="$manque ASC_API_KEY_P8"
+          [ -n "$KEY_ID" ] || manque="$manque ASC_API_KEY_ID"
+          [ -n "$ISSUER_ID" ] || manque="$manque ASC_API_ISSUER_ID"
+          [ -n "$FIREBASE_PLIST" ] || manque="$manque GOOGLE_SERVICE_INFO_PLIST"
+          if [ -n "$manque" ]; then
+            echo "Secrets manquants :$manque" >&2
+            exit 1
+          fi
+
+      # Firebase porte les comptes et la synchronisation. Un fichier factice
+      # configurerait le SDK avec des valeurs fausses : l'app démarrerait mais
+      # la connexion échouerait sans rien dire. C'est le vrai fichier, ou rien.
+      - name: Poser la configuration Firebase
+        env:
+          FIREBASE_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          printf '%s' "$FIREBASE_PLIST" | base64 --decode > Scornade/Scornade/GoogleService-Info.plist
+          plutil -lint Scornade/Scornade/GoogleService-Info.plist
+          # Contrôle d'identité, sans divulguer la clé : le bundle id doit
+          # correspondre à l'app publiée.
+          bundle=$(plutil -extract BUNDLE_ID raw Scornade/Scornade/GoogleService-Info.plist)
+          test "$bundle" = "com.jmprojectlab.scornade" \
+            || { echo "BUNDLE_ID inattendu dans GoogleService-Info.plist : $bundle" >&2; exit 1; }
+
+      # altool et xcodebuild cherchent la clé dans ~/private_keys, nommée
+      # exactement AuthKey_<KeyID>.p8. Le fichier meurt avec le runner.
+      - name: Poser la clé App Store Connect
+        env:
+          P8: ${{ secrets.ASC_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+        run: |
+          mkdir -p ~/private_keys
+          chmod 700 ~/private_keys
+          printf '%s' "$P8" > ~/private_keys/AuthKey_${KEY_ID}.p8
+          chmod 600 ~/private_keys/AuthKey_${KEY_ID}.p8
+
+      - name: Version du projet
+        run: |
+          xcodebuild -version
+          xcodebuild -project Scornade/Scornade.xcodeproj -showBuildSettings \
+            -scheme Scornade -configuration Release 2>/dev/null \
+            | grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION|PRODUCT_BUNDLE_IDENTIFIER" \
+            | sort -u
+
+      - name: Archiver
+        env:
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Scornade/Scornade.xcodeproj \
+            -scheme Scornade \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Scornade.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${KEY_ID}.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+
+      - name: Exporter le .ipa
+        env:
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Scornade.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist ci/ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${KEY_ID}.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            | tee export.log
+          ls -la "$RUNNER_TEMP/export"
+
+      # Le .ipa est conservé quoi qu'il arrive : si l'envoi casse, on peut le
+      # reprendre sans tout rejouer.
+      - name: Garder le .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scornade-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          retention-days: 14
+
+      - name: Valider le build chez Apple
+        env:
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          ipa=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          xcrun altool --validate-app -f "$ipa" -t ios \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
+
+      - name: Envoyer à App Store Connect
+        if: ${{ inputs.dry_run == false }}
+        env:
+          KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          ipa=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+          xcrun altool --upload-app -f "$ipa" -t ios \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
+          echo "Build envoyé. Il apparaît dans App Store Connect après le"
+          echo "traitement d'Apple, soit cinq à trente minutes."
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: |
+          grep -E "error:" archive.log 2>/dev/null | sort -u | head -50 || true
+          tail -40 export.log 2>/dev/null || true

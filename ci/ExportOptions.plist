@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Export destiné à App Store Connect. Le nom « app-store-connect »
+       remplace l'ancien « app-store » depuis Xcode 15.3. -->
+  <key>method</key>
+  <string>app-store-connect</string>
+
+  <key>teamID</key>
+  <string>TYFJ9K4PKR</string>
+
+  <!-- Signature automatique : le certificat de distribution et le profil sont
+       fabriqués par Apple à la demande, à partir de la clé API. C'est ce qui
+       permet de se passer de Xcode en local et d'un certificat exporté. -->
+  <key>signingStyle</key>
+  <string>automatic</string>
+
+  <!-- Les symboles de débogage partent avec le build : sans eux, les rapports
+       de plantage d'Apple sont illisibles. -->
+  <key>uploadSymbols</key>
+  <true/>
+
+  <!-- On exporte un .ipa, on ne téléverse pas depuis cette étape. L'envoi se
+       fait ensuite, explicitement, pour que le .ipa reste récupérable même si
+       l'envoi échoue. -->
+  <key>destination</key>
+  <string>export</string>
+
+  <key>manageAppVersionAndBuildNumber</key>
+  <false/>
+</dict>
+</plist>
