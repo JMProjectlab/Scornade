@@ -1,0 +1,55 @@
+# Crée une version App Store par l'API, sans passer par la page web.
+#
+# Pourquoi : App Store Connect refuse de créer une version depuis le site tant
+# que le contrat applications payantes n'est pas re-signé — et ce verrou tombe
+# sur une app gratuite, sans achat intégré, dont le contrat gratuit est actif.
+# On vérifie si l'API applique la même règle.
+#
+# Ne soumet rien à l'examen. Crée la version, rattache le build, écrit les
+# nouveautés. La soumission reste un geste séparé et explicite.
+#
+# Tourne sur Ubuntu : aucun Xcode n'est nécessaire pour parler à l'API.
+
+name: Version App Store par l'API
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de version marketing"
+        default: "1.1.0"
+      build:
+        description: "Numéro de build à rattacher"
+        default: "4"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet "pyjwt[crypto]==2.10.1"
+
+      - name: Créer la version et rattacher le build
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          LOCALE: fr-FR
+          WHATS_NEW: |
+            Nouveau jeu : la Dame de pique.
+
+            Chaque cœur ramassé coûte 1 point, la dame de pique 13. Partie en
+            100 points, le plus petit total gagne. Le grand chelem se saisit à
+            la main.
+
+            Le catalogue passe à 24 jeux.
+        run: python3 ci/asc_version.py
