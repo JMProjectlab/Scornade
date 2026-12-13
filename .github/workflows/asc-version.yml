@@ -21,6 +21,10 @@ on:
       build:
         description: "Numéro de build à rattacher"
         default: "4"
+      soumettre:
+        description: "Envoyer la version à l'examen d'Apple — geste engageant"
+        type: boolean
+        default: false
 
 jobs:
   version:
@@ -53,3 +57,12 @@ jobs:
 
             Le catalogue passe à 24 jeux.
         run: python3 ci/asc_version.py
+
+      - name: Soumettre à l'examen
+        if: ${{ inputs.soumettre }}
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+        run: python3 ci/asc_submit.py
