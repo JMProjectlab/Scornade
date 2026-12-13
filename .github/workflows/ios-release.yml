@@ -79,6 +79,22 @@ jobs:
           test "$bundle" = "com.jmprojectlab.scornade" \
             || { echo "BUNDLE_ID inattendu dans GoogleService-Info.plist : $bundle" >&2; exit 1; }
 
+          # La connexion Google ne revient dans l'app que si le client porté par
+          # le plist est celui déclaré en schéma d'URL. Un plist périmé passe
+          # tous les autres contrôles et casse ce seul parcours, sans message :
+          # Safari s'ouvre et ne rend jamais la main. Un fichier du 06/08/2026,
+          # émis avant que le bundle id soit figé, avait exactement ce défaut.
+          attendu=$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw \
+            Scornade/Scornade/Info.plist)
+          reel=$(plutil -extract REVERSED_CLIENT_ID raw \
+            Scornade/Scornade/GoogleService-Info.plist)
+          test "$reel" = "$attendu" || {
+            echo "Le client Google du plist ne correspond pas au schéma d'URL de" >&2
+            echo "l'app. Reprends le GoogleService-Info.plist de l'application" >&2
+            echo "iOS com.jmprojectlab.scornade dans la console Firebase." >&2
+            exit 1
+          }
+
       # altool et xcodebuild cherchent la clé dans ~/private_keys, nommée
       # exactement AuthKey_<KeyID>.p8. Le fichier meurt avec le runner.
       - name: Poser la clé App Store Connect
