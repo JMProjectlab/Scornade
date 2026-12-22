@@ -1,8 +1,8 @@
 # Scornade
 
-Compteur de points pour **25 jeux de société** — belote, coinche, tarot, Yam's,
-mölkky, fléchettes, 421, Papayoo, Phase 10, Skull King, Les Cinq Rois et les
-autres. Saisie
+Compteur de points pour **27 jeux de société** — belote, coinche, tarot, Yam's,
+mölkky, fléchettes, 421, Papayoo, Phase 10, Skull King, 6 qui prend !, Les Cinq
+Rois et les autres. Saisie
 en direct, historique, statistiques.
 
 Chaque jeu a son écran de saisie : aux jeux à contrat, on entre la donne et non

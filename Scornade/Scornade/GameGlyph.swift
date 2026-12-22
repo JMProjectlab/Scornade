@@ -25,6 +25,8 @@ struct GameGlyph: View {
             case "phase10":     phaseList
             case "cinqrois":    crown
             case "skullking":   skull
+            case "6quiprend":   oxHead
+            case "rebellesprincesses": ring
             default:            fallbackSymbol
             }
         }
@@ -206,6 +208,60 @@ struct GameGlyph: View {
             .blendMode(.destinationOut)
         }
         .compositingGroup()
+    }
+
+    /// 6 qui prend ! — une tête de bœuf, l'unité de pénalité du jeu. Les cornes
+    /// sont pleines : en traits fins elles passent pour des oreilles de chat.
+    private var oxHead: some View {
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: 6.6 * u, y: 8.4 * u))
+                p.addCurve(to: CGPoint(x: 1.4 * u, y: 3.3 * u),
+                           control1: CGPoint(x: 4.3 * u, y: 7.5 * u),
+                           control2: CGPoint(x: 2.5 * u, y: 5.8 * u))
+                p.addCurve(to: CGPoint(x: 8.2 * u, y: 6.0 * u),
+                           control1: CGPoint(x: 4.0 * u, y: 3.4 * u),
+                           control2: CGPoint(x: 6.3 * u, y: 4.3 * u))
+                p.closeSubpath()
+                p.move(to: CGPoint(x: 15.4 * u, y: 8.4 * u))
+                p.addCurve(to: CGPoint(x: 20.6 * u, y: 3.3 * u),
+                           control1: CGPoint(x: 17.7 * u, y: 7.5 * u),
+                           control2: CGPoint(x: 19.5 * u, y: 5.8 * u))
+                p.addCurve(to: CGPoint(x: 13.8 * u, y: 6.0 * u),
+                           control1: CGPoint(x: 18.0 * u, y: 3.4 * u),
+                           control2: CGPoint(x: 15.7 * u, y: 4.3 * u))
+                p.closeSubpath()
+            }
+            .fill(tint)
+            RoundedRectangle(cornerRadius: 4.6 * u)
+                .stroke(tint, lineWidth: 1.6 * u)
+                .frame(width: 11.2 * u, height: 11.4 * u)
+                .offset(y: 1.3 * u)
+            HStack(spacing: 2 * u) {
+                Circle().fill(tint).frame(width: 2.2 * u, height: 2.2 * u)
+                Circle().fill(tint).frame(width: 2.2 * u, height: 2.2 * u)
+            }
+            .offset(y: 0.1 * u)
+        }
+    }
+
+    /// Rebelles Princesses — une bague de fiançailles : la demande en mariage
+    /// est l'unité de score, et aucune couronne du catalogue ne lui ressemble.
+    private var ring: some View {
+        ZStack {
+            Circle()
+                .stroke(tint, lineWidth: 1.6 * u)
+                .frame(width: 8.6 * u, height: 8.6 * u)
+                .offset(y: 3.2 * u)
+            Path { p in
+                p.move(to: CGPoint(x: 11 * u, y: 2.6 * u))
+                p.addLine(to: CGPoint(x: 14 * u, y: 6.0 * u))
+                p.addLine(to: CGPoint(x: 11 * u, y: 9.4 * u))
+                p.addLine(to: CGPoint(x: 8 * u, y: 6.0 * u))
+                p.closeSubpath()
+            }
+            .stroke(tint, style: StrokeStyle(lineWidth: 1.5 * u, lineJoin: .round))
+        }
     }
 
     // MARK: Briques de dessin

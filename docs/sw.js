@@ -24,7 +24,7 @@
  * `VERSION` qui purge l'ancien cache.
  */
 
-const VERSION = "scornade-v3";
+const VERSION = "scornade-v4";
 const SHELL = [
   "./",
   "./index.html",
