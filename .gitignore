@@ -20,6 +20,9 @@ GoogleService-Info.plist
 
 # Certificats et profils de signature
 *.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
 
 # Node — seulement pour les outils (génération des visuels)
 node_modules/
