@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		2BA1C0010001000000000002 /* Phase10ScoringView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA1C0010001000000000001 /* Phase10ScoringView.swift */; };
+		2BA1C0010001000000000004 /* SkullKingScoringView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA1C0010001000000000003 /* SkullKingScoringView.swift */; };
 		2B780A622FE092F400B4E0E3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B780A612FE092F400B4E0E3 /* Assets.xcassets */; };
 		2B780A652FE092F400B4E0E3 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B780A642FE092F400B4E0E3 /* Preview Assets.xcassets */; };
 		2B780A6F2FE092F500B4E0E3 /* ScornadeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B780A6E2FE092F500B4E0E3 /* ScornadeTests.swift */; };
@@ -99,6 +100,7 @@
 		2B780AF82FE09D2A00B4E0E3 /* Models.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		2B780B082FE09D4F00B4E0E3 /* Store.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		2BA1C0010001000000000001 /* Phase10ScoringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase10ScoringView.swift; sourceTree = "<group>"; };
+		2BA1C0010001000000000003 /* SkullKingScoringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkullKingScoringView.swift; sourceTree = "<group>"; };
 		31CF21EA041DDF69063F7F18 /* MolkkyScoringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MolkkyScoringView.swift; sourceTree = "<group>"; };
 		39B929D90F2A1B1DDC458F7F /* FirebaseSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseSupport.swift; sourceTree = "<group>"; };
 		71D0F52B79DE89AB805F249D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -181,6 +183,7 @@
 				2B780ACD2FE0999400B4E0E3 /* CoincheScoringView.swift */,
 				31CF21EA041DDF69063F7F18 /* MolkkyScoringView.swift */,
 				2BA1C0010001000000000001 /* Phase10ScoringView.swift */,
+				2BA1C0010001000000000003 /* SkullKingScoringView.swift */,
 				D2406A7D244492F436A9EFA4 /* GameGlyph.swift */,
 				EA9BAFA8FFB2FE287120F2D4 /* HistoryView.swift */,
 				EB21285DB190638FCAF2B8F9 /* RoundEditorSheet.swift */,
@@ -392,6 +395,7 @@
 				2B780B022FE09D2A00B4E0E3 /* GameCatalog.swift in Sources */,
 				FF2C3721EBD162444AF4C595 /* MolkkyScoringView.swift in Sources */,
 				2BA1C0010001000000000002 /* Phase10ScoringView.swift in Sources */,
+				2BA1C0010001000000000004 /* SkullKingScoringView.swift in Sources */,
 				DC0D1D2559D15C0712C73D0F /* GameGlyph.swift in Sources */,
 				E050BA32DDE4838A938F9015 /* HistoryView.swift in Sources */,
 				73E656652875FB92FEFAC5D8 /* RoundEditorSheet.swift in Sources */,

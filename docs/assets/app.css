@@ -341,6 +341,15 @@ label.field { display: block; font-size: 13px; color: var(--ink-2); margin-botto
 .ytotal { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--hairline); }
 .ytotal .val { font-size: 24px; font-weight: 600; color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 
+/* Skull King : un bloc par joueur — pari, plis, primes. Les joueurs se suivent
+   dans la même carte, il faut donc les séparer à l'œil. */
+.sk-player { padding: 6px 0 10px; }
+.sk-player + .sk-player { border-top: 1px solid var(--hairline); }
+.sk-primes { margin-top: 8px; padding: 2px 10px 6px; border-radius: 10px; background: var(--neutral-tint); }
+.sk-count { display: inline-flex; align-items: center; gap: 6px; }
+.sk-count .chip { padding: 6px 10px; min-width: 38px; }
+.sk-val { min-width: 22px; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+
 /* statistiques */
 .statgrid { display: flex; gap: 8px; text-align: center; }
 .statgrid > div { flex: 1; }

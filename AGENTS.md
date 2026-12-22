@@ -79,7 +79,7 @@ node --check docs/assets/*.js            # syntaxe
 python3 -m http.server -d docs 8000      # essai local du site
 ```
 
-Au dernier passage : 10 tests, tous verts.
+Au dernier passage : 36 tests, tous verts.
 
 Le Swift ne se compile pas depuis une session Linux. Une PR qui touche au code
 iOS doit le signaler et laisser la vérification au Mac, avant publication d'une

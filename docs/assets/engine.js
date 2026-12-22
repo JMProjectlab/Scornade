@@ -211,3 +211,64 @@ export const PHASE10_PHASES = [
   "cinq cartes de même valeur et une paire",
   "cinq cartes de même valeur et un brelan",
 ];
+
+// --- Skull King -----------------------------------------------------------
+//
+// Le décompte ne ressemble à aucun autre jeu du catalogue : on ne marque pas
+// des points ramassés, on tient ou on manque un pari. Trois barèmes cohabitent
+// dans la même manche — le pari non nul, le pari à zéro, et les primes — et
+// seule la réussite exacte du pari ouvre droit aux primes.
+
+/** Dix manches : une carte à la première, dix à la dixième. */
+export const SKULL_KING_ROUNDS = 10;
+
+/**
+ * Les primes, et ce qu'elles valent — barème de l'édition 2022, celle vendue
+ * en France. D'autres éditions donnent 50 points à la sirène qui capture le
+ * Skull King : les parties déjà enregistrées gardent les points calculés le
+ * jour où elles ont été saisies, puisque `rounds` est écrit une fois pour
+ * toutes.
+ *
+ * `max` borne la saisie : trois 14 de couleur — le 14 noir se compte à part —
+ * deux sirènes, et six pirates au plus dans un pli, la Tigresse jouée en
+ * pirate comprise.
+ */
+export const SKULL_KING_BONUSES = [
+  { key: "fourteens", value: 10, max: 3 },
+  { key: "blackFourteen", value: 20, max: 1 },
+  { key: "piratesCaught", value: 30, max: 6 },
+  { key: "mermaidsCaught", value: 20, max: 2 },
+  { key: "kingCaught", value: 40, max: 1 },
+];
+
+/** Le pari est tenu quand il est réalisé exactement — zéro compris. */
+export const skullKingMade = (bid, tricks) => bid === tricks;
+
+export function skullKingBonusPoints(bonus) {
+  if (!bonus) return 0;
+  return SKULL_KING_BONUSES.reduce(
+    (sum, b) => sum + Math.max(0, Math.min(b.max, Number(bonus[b.key]) || 0)) * b.value, 0);
+}
+
+/**
+ * Points d'une manche, joueur par joueur.
+ *
+ * Pari non nul tenu : 20 points par pli annoncé. Manqué : 10 points de
+ * pénalité par pli d'écart, dans un sens comme dans l'autre. Pari à zéro :
+ * 10 points par carte distribuée — soit le numéro de la manche — gagnés s'il
+ * est tenu, perdus sinon. Les primes ne s'ajoutent qu'au pari tenu.
+ *
+ * Même règle que `SkullKingRound.deltas()` côté Swift.
+ */
+export function skullKingDeltas(round, players) {
+  const cards = Math.max(1, Number(round?.cards) || 1);
+  return Array.from({ length: Math.max(0, players) }, (_, i) => {
+    const bid = Math.max(0, Number(round?.bids?.[i]) || 0);
+    const tricks = Math.max(0, Number(round?.tricks?.[i]) || 0);
+    const made = skullKingMade(bid, tricks);
+    const base = bid === 0
+      ? (made ? 1 : -1) * 10 * cards
+      : (made ? 20 * bid : -10 * Math.abs(tricks - bid));
+    return base + (made ? skullKingBonusPoints(round?.bonuses?.[i]) : 0);
+  });
+}

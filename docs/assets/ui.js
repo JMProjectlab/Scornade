@@ -79,8 +79,10 @@ function openRoundEditor(session, index) {
         value="${round[i] ?? 0}" aria-label="Points de ${esc(e.name)}"
         style="width:90px;text-align:right"></label>`).join("");
 
-  const warning = session.beloteRounds && index < session.beloteRounds.length
-    ? `<p class="hint">Le détail de la donne (contrat, annonces) sera perdu :
+  const detailed = (session.beloteRounds && index < session.beloteRounds.length)
+    || (session.skullKingRounds && index < session.skullKingRounds.length);
+  const warning = detailed
+    ? `<p class="hint">Le détail de la manche (contrat, annonces, paris) sera perdu :
        seuls les points corrigés seront conservés.</p>`
     : "";
 
@@ -413,6 +415,156 @@ function phaseRows(session) {
         aria-label="Supprimer la manche ${i + 1}">✕</button></div>`).join("");
 }
 
+// --- Skull King ----------------------------------------------------------
+
+/** Cartes distribuées à la manche en cours : une de plus à chaque manche. */
+const skCards = (session) =>
+  Math.max(1, Math.min(E.SKULL_KING_ROUNDS, session.rounds.length + 1));
+
+const SK_BONUS_LABELS = {
+  fourteens: "14 de couleur",
+  blackFourteen: "14 noir",
+  piratesCaught: "Pirate pris par le Skull King",
+  mermaidsCaught: "Sirène prise par un Pirate",
+  kingCaught: "Skull King pris par une Sirène",
+};
+
+function skForm(session) {
+  scratch.sk ??= {
+    bids: session.entrants.map(() => 0),
+    tricks: session.entrants.map(() => 0),
+    bonuses: session.entrants.map(() => ({})),
+    open: null,
+  };
+  return scratch.sk;
+}
+
+/** La manche telle qu'elle serait enregistrée, pour en montrer les points. */
+function skRound(session) {
+  const f = skForm(session);
+  return { cards: skCards(session), bids: f.bids, tricks: f.tricks, bonuses: f.bonuses };
+}
+
+function skCounter(act, i, value, extra = "") {
+  return `<span class="sk-count">
+    <button class="chip fixed" data-act="${act}" data-i="${i}" data-d="-1"${extra}
+      aria-label="Retirer un">−</button>
+    <span class="tab sk-val">${value}</span>
+    <button class="chip fixed" data-act="${act}" data-i="${i}" data-d="1"${extra}
+      aria-label="Ajouter un">+</button></span>`;
+}
+
+function skBonusRows(session, i) {
+  const f = skForm(session);
+  const rows = E.SKULL_KING_BONUSES.map((b) => {
+    const v = f.bonuses[i]?.[b.key] ?? 0;
+    return `<div class="row" style="border:none;padding:5px 0">
+      <span class="name" style="font-size:13px">${esc(SK_BONUS_LABELS[b.key])}
+        <span class="sub">+${b.value}</span></span>
+      ${skCounter("sk-bonus", i, v, ` data-k="${b.key}"`)}</div>`;
+  }).join("");
+  // Encadrées : sans ça, les cinq lignes flottaient entre deux joueurs sans
+  // qu'on voie à qui elles appartenaient.
+  return `<div class="sk-primes">${rows}</div>`;
+}
+
+/**
+ * Skull King.
+ *
+ * Le décompte ne ressemble à aucun autre jeu du catalogue : on ne marque pas
+ * les plis ramassés, on tient ou on manque un pari. Une manche demande donc
+ * trois choses par joueur — son pari, ses plis, ses primes — et l'écran montre
+ * en permanence ce que ça donne en points, parce qu'aucun joueur ne devine de
+ * tête qu'un pari de 3 manqué d'un pli coûte 10 points quand il en rapportait
+ * 60.
+ *
+ * Les primes ne sont ouvertes qu'au pari tenu : saisies sur un pari manqué,
+ * elles restent affichées mais ne comptent pas, et l'écran le dit.
+ */
+
+function scoringSkullKing(session) {
+  const fin = E.isFinished(session);
+  const cards = skCards(session);
+  const f = skForm(session);
+  const deltas = E.skullKingDeltas(skRound(session), session.entrants.length);
+  const tricksSum = f.tricks.reduce((a, v) => a + v, 0);
+  const bidsSum = f.bids.reduce((a, v) => a + v, 0);
+
+  let left = `<div class="card" style="display:flex;justify-content:space-between;font-size:15px;color:var(--ink-2)">
+      <span>Manche ${session.rounds.length + (fin ? 0 : 1)} / ${E.SKULL_KING_ROUNDS}</span>
+      <span class="tab">${fin ? "Partie terminée" : `${cards} carte${cards > 1 ? "s" : ""}`}</span></div>`;
+
+  const totals = session.entrants.map((_, i) => E.total(session, i));
+  const lead = totals.indexOf(Math.max(...totals));
+  left += session.entrants.map((e, i) =>
+    `<div class="score-row">${avatar(e.name, e.colorIndex, true)}
+      <span class="nm">${esc(e.name)}</span>
+      ${session.rounds.length && i === lead ? `<span style="color:var(--yellow)">♛</span>` : ""}
+      <span class="sc">${totals[i]}</span></div>`).join("");
+
+  let right = "";
+  if (fin) {
+    const w = E.winnerIndex(session);
+    right = winnerBlock(session,
+      `${E.total(session, w)} pts · ${session.rounds.length} manches`,
+      `🏆 ${session.entrants[w].name} remporte Skull King avec ${E.total(session, w)} points ! Compté avec Scornade.`,
+      { replay: "Rejouer (0 – 0)" });
+  } else {
+    right = `<div class="card"><p class="hint">Pari annoncé, puis plis réalisés</p>` +
+      session.entrants.map((e, i) => {
+        const made = E.skullKingMade(f.bids[i], f.tricks[i]);
+        const bonus = E.skullKingBonusPoints(f.bonuses[i]);
+        const d = deltas[i];
+        return `<div class="sk-player">
+          <div class="row" style="border:none;padding:6px 0">
+            ${avatar(e.name, e.colorIndex, true)}<span class="name">${esc(e.name)}</span>
+            <span class="tab" style="font-weight:500;color:${d >= 0 ? "var(--green)" : "var(--red)"}">${d >= 0 ? "+" : ""}${d}</span>
+          </div>
+          <div class="row" style="border:none;padding:0 0 6px;gap:10px">
+            <span class="sub">Pari</span>${skCounter("sk-bid", i, f.bids[i])}
+            <span class="sub">Plis</span>${skCounter("sk-tricks", i, f.tricks[i])}
+          </div>
+          <button class="chip" data-act="sk-primes" data-i="${i}" aria-expanded="${f.open === i}">
+            Primes ${bonus ? `+${bonus}` : "—"} ${f.open === i ? "▾" : "▸"}</button>
+          ${!made && bonus ? `<span class="sub" style="color:var(--red)">pari manqué : primes perdues</span>` : ""}
+          ${f.open === i ? skBonusRows(session, i) : ""}
+        </div>`;
+      }).join("") +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px">
+         <span class="sub">Paris : ${bidsSum}</span>
+         <span class="tab" style="font-weight:500;color:${tricksSum === cards ? "var(--green)" : "var(--red)"}">${tricksSum} / ${cards} plis</span>
+       </div>
+       <button class="btn primary" style="margin-top:12px" data-act="validate-sk"
+         ${tricksSum > cards ? "disabled" : ""}>Valider la manche</button>
+       ${tricksSum > cards
+         ? `<p class="hint" style="margin:10px 0 0">Une manche de ${cards} carte${cards > 1 ? "s" : ""} ne distribue pas plus de ${cards} pli${cards > 1 ? "s" : ""}.</p>`
+         : tricksSum < cards
+           ? `<p class="hint" style="margin:10px 0 0">Il manque ${cards - tricksSum} pli${cards - tricksSum > 1 ? "s" : ""} : normal seulement si le Kraken en a emporté un.</p>`
+           : ""}
+       </div>`;
+  }
+
+  return { left: left + historyBlock(session, "Manches jouées", skRows(session)), right };
+}
+
+/** « Jim 2/2 +40 » : le pari, les plis, et ce que ça a donné. */
+function skRows(session) {
+  if (!session.rounds.length) return "";
+  return session.rounds.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => {
+    const sk = session.skullKingRounds?.[i];
+    return `<div class="hist"><span class="ix">M${i + 1}</span>
+      <button class="hist-open" data-act="edit-round" data-i="${i}"
+        aria-label="Corriger la manche ${i + 1}">
+        <span class="dt tab">${session.entrants.map((e, j) => {
+          const bid = sk?.bids?.[j], tricks = sk?.tricks?.[j];
+          const detail = sk ? `${bid}/${tricks} ` : "";
+          return `${esc(e.name.slice(0, 3))} ${detail}${(r[j] ?? 0) >= 0 ? "+" : ""}${r[j] ?? 0}`;
+        }).join(" · ")}</span></button>
+      <button class="icon-btn" data-act="del-round" data-i="${i}"
+        aria-label="Supprimer la manche ${i + 1}">✕</button></div>`;
+  }).join("");
+}
+
 // Le complément à 250 va au joueur qu'on n'a pas saisi, et non au dernier de la
 // liste : celui qui n'a rien ramassé n'est presque jamais le dernier joueur.
 // Si plusieurs cases sont vides, la case active tranche, sinon la dernière vide.
@@ -742,6 +894,7 @@ function screenScoring() {
   else if (game.engine === "molkky") parts = scoringMolkky(session);
   else if (game.engine === "grid") parts = scoringYams(session);
   else if (game.engine === "phase") parts = scoringPhase10(session);
+  else if (game.engine === "skullking") parts = scoringSkullKing(session);
   else parts = scoringGeneric(session, game);
 
   const head = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
@@ -1156,6 +1309,48 @@ export function bindEvents() {
         S.addPhaseRound(session, scratch.inputs.map((v) => parseInt(v, 10) || 0), scratch.phaseDone);
         scratch.inputs = null;
         scratch.phaseDone = null;
+        render();
+        break;
+      }
+      case "sk-bid":
+      case "sk-tricks": {
+        const f = skForm(session);
+        const i = Number(el.dataset.i);
+        const key = act === "sk-bid" ? "bids" : "tricks";
+        // Un pari, comme un nombre de plis, ne dépasse pas les cartes en main.
+        f[key][i] = Math.max(0, Math.min(skCards(session), f[key][i] + Number(el.dataset.d)));
+        render();
+        break;
+      }
+      case "sk-primes": {
+        const f = skForm(session);
+        const i = Number(el.dataset.i);
+        f.open = f.open === i ? null : i;
+        render();
+        break;
+      }
+      case "sk-bonus": {
+        const f = skForm(session);
+        const i = Number(el.dataset.i);
+        const k = el.dataset.k;
+        const def = E.SKULL_KING_BONUSES.find((b) => b.key === k);
+        if (!def) break;
+        f.bonuses[i] ??= {};
+        f.bonuses[i][k] = Math.max(0, Math.min(def.max, (f.bonuses[i][k] ?? 0) + Number(el.dataset.d)));
+        render();
+        break;
+      }
+      case "validate-sk": {
+        const round = skRound(session);
+        if (round.tricks.reduce((a, v) => a + v, 0) > round.cards) return;
+        // Copie : `scratch` est jeté à chaque rendu, la manche enregistrée non.
+        S.addSkullKingRound(session, {
+          cards: round.cards,
+          bids: [...round.bids],
+          tricks: [...round.tricks],
+          bonuses: round.bonuses.map((b) => ({ ...b })),
+        });
+        scratch.sk = null;
         render();
         break;
       }

@@ -149,6 +149,75 @@ test("la dame de pique se joue en 100 points, au plus petit total", () => {
   assert.equal(g.high, false);
 });
 
+// --- Skull King -----------------------------------------------------------
+
+const skRound = (over = {}) => ({
+  cards: 5,
+  bids: [0, 0, 0],
+  tricks: [0, 0, 0],
+  bonuses: [{}, {}, {}],
+  ...over,
+});
+
+test("Skull King — un pari tenu rapporte 20 points par pli annoncé", () => {
+  const r = skRound({ bids: [3, 1, 2], tricks: [3, 1, 2] });
+  assert.deepEqual(E.skullKingDeltas(r, 3), [60, 20, 40]);
+});
+
+test("Skull King — un pari manqué coûte 10 points par pli d'écart", () => {
+  // Au-dessus comme en dessous : c'est l'écart qui compte, pas le sens.
+  const r = skRound({ bids: [3, 1, 2], tricks: [1, 3, 2] });
+  assert.deepEqual(E.skullKingDeltas(r, 3), [-20, -20, 40]);
+});
+
+test("Skull King — le pari à zéro se joue sur le numéro de la manche", () => {
+  const tenu = skRound({ cards: 5, bids: [0, 0, 0], tricks: [0, 1, 3] });
+  assert.deepEqual(E.skullKingDeltas(tenu, 3), [50, -50, -50],
+    "manqué d'un pli ou de trois, la pénalité est la même");
+
+  const premiere = skRound({ cards: 1, bids: [0, 0, 0], tricks: [0, 1, 0] });
+  assert.deepEqual(E.skullKingDeltas(premiere, 3), [10, -10, 10]);
+});
+
+test("Skull King — les primes ne s'ajoutent qu'au pari tenu", () => {
+  const bonus = { fourteens: 1, blackFourteen: 1, piratesCaught: 1, mermaidsCaught: 1, kingCaught: 1 };
+  assert.equal(E.skullKingBonusPoints(bonus), 10 + 20 + 30 + 20 + 40);
+
+  const r = skRound({ bids: [2, 2, 0], tricks: [2, 1, 0], bonuses: [bonus, bonus, bonus] });
+  assert.deepEqual(E.skullKingDeltas(r, 3), [40 + 120, -10, 50 + 120],
+    "le pari manqué perd ses primes, le pari à zéro tenu les garde");
+});
+
+test("Skull King — une prime saisie au-delà de ce que le jeu contient est bornée", () => {
+  // Trois 14 de couleur seulement, et une seule capture du Skull King.
+  assert.equal(E.skullKingBonusPoints({ fourteens: 9, kingCaught: 4 }), 30 + 40);
+  assert.equal(E.skullKingBonusPoints({ fourteens: -2 }), 0);
+  assert.equal(E.skullKingBonusPoints(null), 0);
+});
+
+test("Skull King — la partie tient en dix manches, au plus haut total", () => {
+  const g = gameById("skullking");
+  assert.equal(g.engine, "skullking");
+  assert.equal(g.roundLimit, E.SKULL_KING_ROUNDS);
+  assert.equal(g.high, true);
+  assert.equal(g.target, 0, "aucun objectif de points : ce sont les manches qui arrêtent la partie");
+
+  const s = session({ roundLimit: E.SKULL_KING_ROUNDS, higherWins: true });
+  for (let r = 0; r < 9; r++) s.rounds.push([20, -10, 0]);
+  assert.equal(E.isFinished(s), false);
+  s.rounds.push([20, -10, 0]);
+  assert.equal(E.isFinished(s), true);
+  assert.equal(E.winnerIndex(s), 0);
+});
+
+test("Skull King — un total négatif reste un total", () => {
+  // Dix manches ratées de bout en bout : le moteur ne plafonne pas à zéro.
+  const s = session({ roundLimit: E.SKULL_KING_ROUNDS, higherWins: true });
+  for (let r = 0; r < 10; r++) s.rounds.push([-10, -20, -30]);
+  assert.equal(E.total(s, 2), -300);
+  assert.equal(E.winnerIndex(s), 0);
+});
+
 // --- Mölkky : les ratés ---------------------------------------------------
 
 test("Mölkky — trois ratés d'affilée éliminent, un lancer réussi remet à zéro", () => {

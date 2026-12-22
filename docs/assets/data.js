@@ -52,6 +52,9 @@ export const GAMES = [
     rules: "Deux jeux de 58 cartes en cinq couleurs — cœur, carreau, trèfle, pique et étoile — allant du 3 au Roi, plus six jokers.\n\nOnze manches, et une seule distribution possible à chaque fois : trois cartes à la première, quatre à la deuxième, et ainsi de suite jusqu'à treize à la onzième. On forme des séries — au moins trois cartes de même valeur, couleurs différentes — ou des suites d'au moins trois cartes qui se suivent dans la même couleur.\n\nL'atout de la manche est la valeur distribuée : les 3 à la première manche, les 4 à la deuxième, et les Rois à la onzième. Il remplace n'importe quelle carte, comme un joker.\n\nDès qu'un joueur pose toute sa main, chacun des autres joue un dernier tour puis compte ce qui lui reste : les cartes valent leur numéro, le Valet 11, la Dame 12, le Roi 13, un atout 20 et un joker 50.\n\nAu bout des onze manches, le plus petit total gagne." },
   { id: "damedepique", name: "Dame de pique", cat: "cartes", engine: "cumul", team: false, target: 100, high: false,
     rules: "52 cartes. À quatre joueurs, chacun en reçoit treize. À trois, on retire le 2 de carreau ; à cinq, le 2 de carreau et le 2 de pique, pour que tout le monde ait autant de cartes.\n\nChaque cœur ramassé coûte 1 point de pénalité, et la dame de pique 13 à elle seule. Une manche met donc toujours 26 points en jeu.\n\nAvant de jouer, chacun passe trois cartes à un voisin : à gauche à la première donne, à droite à la deuxième, en face à la troisième, et personne ne passe à la quatrième. Puis le cycle recommence.\n\nLe joueur qui a le 2 de trèfle entame le premier pli. Il faut fournir la couleur demandée, sinon on se défausse de ce qu'on veut. Il n'y a pas d'atout : la plus forte carte de la couleur demandée remporte le pli, avec toutes les pénalités qu'il contient. On ne peut pas entamer à cœur tant qu'aucun cœur n'a été défaussé.\n\nLe grand chelem : celui qui ramasse les treize cœurs et la dame de pique ne marque rien, et chacun des autres prend 26 points.\n\nLa partie s'arrête dès qu'un joueur atteint 100 points. Le plus petit total gagne." },
+  { id: "skullking", name: "Skull King", cat: "cartes", engine: "skullking", team: false, target: 0, high: true,
+    roundLimit: 10,
+    rules: "Jeu de plis de deux à huit joueurs, en dix manches : une carte distribuée à la première manche, deux à la deuxième, et ainsi de suite jusqu'à dix.\n\nQuatre couleurs numérotées de 1 à 14 — vert, jaune, violet, et le noir qui est atout — plus les cartes spéciales : les Fuites, les Pirates, les Sirènes, la Tigresse, qui se joue en Pirate ou en Fuite, et le Skull King.\n\nLa hiérarchie tourne en rond : le Skull King bat les Pirates, les Pirates battent les Sirènes, et une Sirène bat le Skull King. Les cartes spéciales battent les cartes numérotées, le noir bat les trois autres couleurs, et une Fuite ne remporte jamais un pli.\n\nAvant de jouer la manche, chacun annonce le nombre de plis qu'il va faire. C'est ce pari qui se marque, pas les plis :\n• Pari d'au moins un pli, tenu exactement : 20 points par pli annoncé.\n• Pari manqué : 10 points de pénalité par pli d'écart, qu'on en fasse trop ou pas assez.\n• Pari à zéro tenu : 10 points par carte distribuée, soit 50 points à la cinquième manche.\n• Pari à zéro manqué : la même chose en pénalité.\n\nLes primes ne s'ajoutent qu'au pari tenu, et se perdent entièrement sinon :\n• Un 14 de couleur ramassé dans un pli remporté : 10 points, et 20 pour le 14 noir.\n• Chaque Pirate capturé par le Skull King : 30 points.\n• Chaque Sirène capturée par un Pirate : 20 points.\n• Le Skull King capturé par une Sirène : 40 points.\n\nCe sont les valeurs de l'édition 2022 ; d'autres éditions donnent 50 points à la Sirène qui capture le Skull King.\n\nAu bout des dix manches, le plus haut total gagne." },
 ];
 
 export const CATEGORIES = [
@@ -299,6 +302,15 @@ const GLYPHS = {
   // Dame de pique — un cœur, la couleur qui coûte : comme le SF Symbol côté
   // iOS. Le pique est déjà pris par la coinche.
   damedepique: `<path d="M11 18.4C6.4 14.6 3.2 11.9 3.2 8.6c0-2.4 1.9-4.2 4.2-4.2 1.5 0 2.8.8 3.6 2 .8-1.2 2.1-2 3.6-2 2.3 0 4.2 1.8 4.2 4.2 0 3.3-3.2 6-7.8 9.8z" fill="currentColor"/>`,
+  // Skull King — un crâne : le thème du jeu, sans reprendre son illustration,
+  // qui est déposée. Les orbites et la dent sont découpées dans le plein
+  // (`evenodd`) plutôt que dessinées par-dessus : à 17 px, deux traits fins
+  // l'un sur l'autre se referment en tache.
+  skullking: `<path fill-rule="evenodd" fill="currentColor"
+      d="M11 2.8c3.9 0 6.6 2.8 6.6 6.6 0 2.1-.8 3.4-1.9 4.3-.5.4-.8.9-.8 1.6v1.2c0 .7-.5 1.2-1.2 1.2H8.3c-.7 0-1.2-.5-1.2-1.2v-1.2c0-.7-.3-1.2-.8-1.6-1.1-.9-1.9-2.2-1.9-4.3 0-3.8 2.7-6.6 6.6-6.6Z
+         M8.3 7.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z
+         M13.7 7.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z
+         M10.35 13.4h1.3v3.3h-1.3z"/>`,
 };
 
 // Pictogramme par défaut, pour un jeu que ce client ne connaît pas encore —

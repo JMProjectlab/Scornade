@@ -9,7 +9,7 @@
 // permet de le déployer et de l'essayer avant d'avoir créé le projet Firebase.
 
 import { HUES } from "./data.js";
-import { isFinished, winnerIndex } from "./engine.js";
+import { isFinished, winnerIndex, skullKingDeltas } from "./engine.js";
 
 const KEY_USER = "sm.user";
 
@@ -337,6 +337,7 @@ export function createSession(game, entrants, target) {
     molkkyOut: game.engine === "molkky" ? entrants.map(() => false) : null,
     roundLimit: game.roundLimit ?? 0,
     phaseRounds: game.engine === "phase" ? [] : null,
+    skullKingRounds: game.engine === "skullking" ? [] : null,
   };
   state.sessions.unshift(session);
   commit();
@@ -360,6 +361,20 @@ export function addPhaseRound(session, deltas, completed) {
   session.phaseRounds ??= [];
   session.phaseRounds.push(session.entrants.map((_, i) => Boolean(completed[i])));
   session.rounds.push(session.entrants.map((_, i) => Number(deltas[i]) || 0));
+  commit();
+}
+
+/**
+ * Skull King : une manche, c'est le pari et les plis de chacun, et les points
+ * qui en découlent. Les deux s'écrivent ensemble — corriger les points à la
+ * main fait perdre le détail, comme à la belote.
+ *
+ * Même règle que `Store.addSkullKingRound` côté iOS.
+ */
+export function addSkullKingRound(session, round) {
+  session.skullKingRounds ??= [];
+  session.skullKingRounds.push(round);
+  session.rounds.push(skullKingDeltas(round, session.entrants.length));
   commit();
 }
 
@@ -408,6 +423,9 @@ function dropStructuredRound(session, index, keepPhases = false) {
   if (!keepPhases && session.phaseRounds && index < session.phaseRounds.length) {
     session.phaseRounds.splice(index, 1);
   }
+  if (session.skullKingRounds && index < session.skullKingRounds.length) {
+    session.skullKingRounds.splice(index, 1);
+  }
 }
 
 /** Rouvre une partie close à la main. Une partie finie sur l'objectif reste
@@ -435,6 +453,7 @@ export function resetSession(session, keepSeries) {
   // Le tableau vide dit « cette partie suit des phases » ; le mettre à null
   // ferait retomber Phase 10 sur le décompte ordinaire.
   if (session.phaseRounds) session.phaseRounds = [];
+  if (session.skullKingRounds) session.skullKingRounds = [];
   if (session.yamsGrid) session.yamsGrid = session.entrants.map(() => Array(13).fill(-1));
   if (session.molkkyMisses) {
     session.molkkyMisses = session.entrants.map(() => 0);
