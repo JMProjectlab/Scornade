@@ -76,10 +76,17 @@ def main() -> None:
 
     # L'état qui décide de la suite : une version non encore « Prête pour la
     # distribution » occupe la place, et la suivante ne se crée pas.
+    # « READY_FOR_SALE » est le nom que l'API donne encore à une version en
+    # vente, là où le site dit « Prête pour la distribution ». L'oublier fait
+    # passer les trois versions publiées de l'app pour des versions ouvertes.
+    PUBLIEES = (
+        "READY_FOR_SALE", "READY_FOR_DISTRIBUTION",
+        "REPLACED_WITH_NEW_VERSION", "REMOVED_FROM_SALE",
+        "DEVELOPER_REMOVED_FROM_SALE", "REJECTED",
+        "DEVELOPER_REJECTED", "INVALID_BINARY",
+    )
     en_cours = [v["attributes"]["versionString"] for v in versions["data"]
-                if v["attributes"]["appStoreState"] not in
-                ("READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION",
-                 "REMOVED_FROM_SALE", "DEVELOPER_REMOVED_FROM_SALE")]
+                if v["attributes"]["appStoreState"] not in PUBLIEES]
     print()
     if en_cours:
         print(f"Version(s) encore ouverte(s) : {', '.join(en_cours)}. "
