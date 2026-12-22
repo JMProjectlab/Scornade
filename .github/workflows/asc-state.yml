@@ -1,0 +1,34 @@
+# Dit où en est l'app sur App Store Connect, sans rien y changer.
+#
+# Pourquoi : avant de fabriquer une version, il faut savoir si la précédente
+# est en vente ou encore à l'examen. Le site le dit, mais il demande un
+# navigateur connecté ; l'API le dit depuis n'importe où, et une session qui
+# travaille sans Mac n'a que ça.
+#
+# Lecture seule. Ne crée rien, ne soumet rien.
+
+name: État App Store
+
+on:
+  workflow_dispatch:
+
+jobs:
+  etat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet "pyjwt[crypto]==2.10.1"
+
+      - name: Lire l'état
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 ci/asc_state.py
