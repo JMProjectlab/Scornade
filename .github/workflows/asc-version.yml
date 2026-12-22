@@ -17,10 +17,10 @@ on:
     inputs:
       version:
         description: "Numéro de version marketing"
-        default: "1.1.0"
+        default: "1.2.0"
       build:
         description: "Numéro de build à rattacher"
-        default: "4"
+        default: "5"
       soumettre:
         description: "Envoyer la version à l'examen d'Apple — geste engageant"
         type: boolean
@@ -49,13 +49,22 @@ jobs:
           BUILD: ${{ inputs.build }}
           LOCALE: fr-FR
           WHATS_NEW: |
-            Nouveau jeu : la Dame de pique.
+            Trois jeux de plus, et le catalogue passe à 27.
 
-            Chaque cœur ramassé coûte 1 point, la dame de pique 13. Partie en
-            100 points, le plus petit total gagne. Le grand chelem se saisit à
-            la main.
+            Skull King — dix manches, et on marque son pari, pas ses plis :
+            20 points par pli annoncé quand le contrat tombe juste, 10 points
+            de moins par pli d'écart sinon. Les primes ne comptent que si le
+            pari est tenu. Écran de saisie dédié, avec les cinq primes et le
+            total des plis vérifié.
 
-            Le catalogue passe à 24 jeux.
+            6 qui prend ! — les têtes de bœuf se notent à la manche, la partie
+            s'arrête à 66 et le plus petit total gagne. L'objectif se règle au
+            lancement, comme la règle du jeu l'autorise.
+
+            Rebelles Princesses — cinq manches, un Prince ramassé vaut 1 point
+            et la Grenouille 5. Le plus petit total gagne.
+
+            Les règles de chaque jeu sont rappelées dans l'app.
         run: python3 ci/asc_version.py
 
       - name: Soumettre à l'examen
