@@ -34,6 +34,8 @@ enum ScoringEngine: String, Codable {
     case gridScore          // Yam's, Bowling
     case phaseRace          // Phase 10 : on marque des pénalités, mais c'est la
                             // dixième phase franchie qui gagne
+    case skullKing          // Skull King : on ne marque pas les plis ramassés,
+                            // on tient ou on manque un pari annoncé
 
     init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
@@ -155,6 +157,11 @@ struct ScoreSession: Identifiable, Codable, Hashable {
     /// C'est la trace qui compte, pas un compteur : une manche annulée doit
     /// rendre sa phase au joueur, et un compteur ne saurait pas le faire.
     var phaseRounds: [[Bool]]? = nil
+    /// Skull King : pour chaque manche, le pari, les plis et les primes.
+    ///
+    /// Les points de `rounds` en découlent entièrement : on ne saisit jamais
+    /// un total, on saisit une manche. Même rôle que `beloteRounds`.
+    var skullKingRounds: [SkullKingRound]? = nil
 
     func total(_ i: Int) -> Int {
         let sum = rounds.reduce(0) { acc, round in
@@ -236,6 +243,7 @@ struct ScoreSession: Identifiable, Codable, Hashable {
         (beloteRounds?.indices.contains(index) ?? false)
             || (tarotRounds?.indices.contains(index) ?? false)
             || (coincheRounds?.indices.contains(index) ?? false)
+            || (skullKingRounds?.indices.contains(index) ?? false)
     }
 
     // Index of the winning entrant once the game has ended.
@@ -318,6 +326,119 @@ struct BeloteRound: Codable, Hashable {
             s[t] = belote[t] ? 20 : 0
         }
         return s
+    }
+}
+
+
+// Détail d'une manche de Skull King.
+//
+// Le décompte ne ressemble à aucun autre jeu du catalogue : on ne marque pas
+// les plis ramassés, on tient ou on manque un pari annoncé avant de jouer.
+// Trois barèmes cohabitent dans la même manche — le pari non nul, le pari à
+// zéro, et les primes — et seule la réussite exacte du pari ouvre droit aux
+// primes.
+//
+// Portage direct de `skullKingDeltas` dans `docs/assets/engine.js` : une règle
+// corrigée ici doit l'être là-bas, et réciproquement.
+
+/// Les primes d'un joueur sur une manche, comptées en nombre de captures.
+///
+/// On stocke les captures, pas les points : le barème se lit alors dans un
+/// seul endroit, et l'historique dit ce qui s'est passé à la table.
+struct SkullKingBonus: Codable, Hashable {
+    var fourteens: Int = 0        // 14 de couleur : +10 chacun
+    var blackFourteen: Int = 0    // 14 noir : +20
+    var piratesCaught: Int = 0    // Pirate pris par le Skull King : +30 chacun
+    var mermaidsCaught: Int = 0   // Sirène prise par un Pirate : +20 chacune
+    var kingCaught: Int = 0       // Skull King pris par une Sirène : +40
+
+    /// Barème de l'édition 2022, celle vendue en France. D'autres éditions
+    /// donnent 50 points à la sirène qui capture le Skull King ; les parties
+    /// déjà enregistrées gardent les points calculés le jour de leur saisie,
+    /// puisque `rounds` est écrit une fois pour toutes.
+    ///
+    /// Le maximum borne aussi la saisie : trois 14 de couleur — le 14 noir se
+    /// compte à part — deux sirènes, et six pirates au plus dans un pli, la
+    /// Tigresse jouée en pirate comprise.
+    static let kinds: [Kind] = [
+        Kind(id: "fourteens", label: "14 de couleur", points: 10, max: 3, path: \.fourteens),
+        Kind(id: "blackFourteen", label: "14 noir", points: 20, max: 1, path: \.blackFourteen),
+        Kind(id: "piratesCaught", label: "Pirate pris par le Skull King", points: 30, max: 6, path: \.piratesCaught),
+        Kind(id: "mermaidsCaught", label: "Sirène prise par un Pirate", points: 20, max: 2, path: \.mermaidsCaught),
+        Kind(id: "kingCaught", label: "Skull King pris par une Sirène", points: 40, max: 1, path: \.kingCaught),
+    ]
+
+    /// Une prime : ce qu'elle vaut, combien de fois elle peut tomber dans une
+    /// manche, et où elle se compte.
+    struct Kind: Identifiable {
+        let id: String
+        let label: String
+        let points: Int
+        let max: Int
+        let path: WritableKeyPath<SkullKingBonus, Int>
+    }
+
+    var points: Int {
+        Self.kinds.reduce(0) { total, kind in
+            total + min(max(self[keyPath: kind.path], 0), kind.max) * kind.points
+        }
+    }
+
+    /// Ajoute ou retire une capture, sans jamais sortir de ce que le jeu
+    /// contient : la saisie se fait au doigt, sur un écran qui bouge.
+    mutating func bump(_ kind: Kind, by delta: Int) {
+        self[keyPath: kind.path] = min(max(self[keyPath: kind.path] + delta, 0), kind.max)
+    }
+
+    var isEmpty: Bool { points == 0 }
+}
+
+struct SkullKingRound: Codable, Hashable {
+    /// Cartes distribuées, c'est-à-dire le numéro de la manche : une à la
+    /// première, dix à la dixième. Enregistré plutôt que recalculé, pour qu'une
+    /// manche supprimée au milieu de la partie ne réécrive pas les autres.
+    var cards: Int
+    var bids: [Int]
+    var tricks: [Int]
+    var bonuses: [SkullKingBonus]
+
+    /// Dix manches, ni plus ni moins.
+    static let roundCount = 10
+
+    /// Le pari est tenu quand il est réalisé exactement — zéro compris.
+    static func made(bid: Int, tricks: Int) -> Bool { bid == tricks }
+
+    func made(_ i: Int) -> Bool {
+        Self.made(bid: bid(i), tricks: trickCount(i))
+    }
+
+    private func bid(_ i: Int) -> Int { max(0, bids.indices.contains(i) ? bids[i] : 0) }
+    private func trickCount(_ i: Int) -> Int { max(0, tricks.indices.contains(i) ? tricks[i] : 0) }
+    private func bonus(_ i: Int) -> SkullKingBonus {
+        bonuses.indices.contains(i) ? bonuses[i] : SkullKingBonus()
+    }
+
+    /// Points d'un joueur sur cette manche.
+    ///
+    /// Pari non nul tenu : 20 points par pli annoncé. Manqué : 10 points de
+    /// pénalité par pli d'écart, dans un sens comme dans l'autre. Pari à zéro :
+    /// 10 points par carte distribuée, gagnés s'il est tenu, perdus sinon. Les
+    /// primes ne s'ajoutent qu'au pari tenu.
+    func delta(_ i: Int) -> Int {
+        let n = max(1, cards)
+        let b = bid(i), t = trickCount(i)
+        let ok = Self.made(bid: b, tricks: t)
+        let base: Int
+        if b == 0 {
+            base = (ok ? 1 : -1) * 10 * n
+        } else {
+            base = ok ? 20 * b : -10 * abs(t - b)
+        }
+        return base + (ok ? bonus(i).points : 0)
+    }
+
+    func deltas(players n: Int) -> [Int] {
+        (0..<max(0, n)).map { delta($0) }
     }
 }
 

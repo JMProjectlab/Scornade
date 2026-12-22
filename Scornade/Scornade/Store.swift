@@ -205,6 +205,9 @@ final class Store: ObservableObject {
             roundLimit: game.roundLimit > 0 ? game.roundLimit : nil,
             phaseRounds: game.engine == .phaseRace ? [] : nil
         )
+        // Le tableau vide dit « cette partie se compte au pari », comme côté
+        // web : le laisser nil ferait retomber l'écran sur le décompte ordinaire.
+        if game.engine == .skullKing { session.skullKingRounds = [] }
         // Mölkky : les compteurs de ratés naissent avec la partie, comme côté
         // web. Les créer plus tard obligerait chaque lecteur à gérer le cas nil.
         if game.id == "molkky" {
@@ -256,6 +259,16 @@ final class Store: ObservableObject {
         let flags = (0..<n).map { completed.indices.contains($0) && completed[$0] }
         sessions[i].phaseRounds = (sessions[i].phaseRounds ?? []) + [flags]
         sessions[i].rounds.append((0..<n).map { deltas.indices.contains($0) ? deltas[$0] : 0 })
+        save()
+    }
+
+    /// Skull King : une manche, c'est le pari et les plis de chacun, et les
+    /// points qui en découlent. Les deux s'écrivent ensemble — corriger les
+    /// points à la main fait perdre le détail, comme à la belote.
+    func addSkullKingRound(sessionID: UUID, round: SkullKingRound) {
+        guard let i = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        sessions[i].skullKingRounds = (sessions[i].skullKingRounds ?? []) + [round]
+        sessions[i].rounds.append(round.deltas(players: sessions[i].entrants.count))
         save()
     }
 
@@ -359,6 +372,10 @@ final class Store: ObservableObject {
             pr.remove(at: index)
             s.phaseRounds = pr
         }
+        if var sk = s.skullKingRounds, sk.indices.contains(index) {
+            sk.remove(at: index)
+            s.skullKingRounds = sk
+        }
     }
 
     /// Rouvre une partie close à la main pour pouvoir la continuer.
@@ -404,6 +421,7 @@ final class Store: ObservableObject {
         // Le tableau vide dit « cette partie suit des phases » ; le mettre à nil
         // ferait retomber Phase 10 sur le décompte ordinaire.
         if s.phaseRounds != nil { s.phaseRounds = [] }
+        if s.skullKingRounds != nil { s.skullKingRounds = [] }
         if s.molkkyMisses != nil {
             s.molkkyMisses = Array(repeating: 0, count: s.entrants.count)
             s.molkkyOut = Array(repeating: false, count: s.entrants.count)

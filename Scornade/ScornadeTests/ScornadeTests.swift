@@ -241,4 +241,88 @@ final class ScornadeTests: XCTestCase {
         XCTAssertEqual(game?.defaultTarget, 100)
         XCTAssertEqual(game?.higherWins, false)
     }
+
+    // MARK: Skull King — on marque un pari, pas des plis
+    //
+    // Mêmes cas que `tests/engine.test.mjs` côté web : si les deux moteurs
+    // divergent, l'app et le site donneront deux scores pour la même partie.
+
+    private func skRound(cards: Int = 5, bids: [Int], tricks: [Int],
+                         bonuses: [SkullKingBonus]? = nil) -> SkullKingRound {
+        SkullKingRound(cards: cards, bids: bids, tricks: tricks,
+                       bonuses: bonuses ?? Array(repeating: SkullKingBonus(), count: bids.count))
+    }
+
+    func testSkullKingBidMadeScoresTwentyPerTrick() {
+        let r = skRound(bids: [3, 1, 2], tricks: [3, 1, 2])
+        XCTAssertEqual(r.deltas(players: 3), [60, 20, 40])
+    }
+
+    func testSkullKingMissedBidCostsTenPerTrickOff() {
+        // Au-dessus comme en dessous : c'est l'écart qui compte, pas le sens.
+        let r = skRound(bids: [3, 1, 2], tricks: [1, 3, 2])
+        XCTAssertEqual(r.deltas(players: 3), [-20, -20, 40])
+    }
+
+    func testSkullKingZeroBidFollowsTheRoundNumber() {
+        let tenu = skRound(cards: 5, bids: [0, 0, 0], tricks: [0, 1, 3])
+        XCTAssertEqual(tenu.deltas(players: 3), [50, -50, -50],
+                       "Manqué d'un pli ou de trois, la pénalité est la même")
+
+        let premiere = skRound(cards: 1, bids: [0, 0, 0], tricks: [0, 1, 0])
+        XCTAssertEqual(premiere.deltas(players: 3), [10, -10, 10])
+    }
+
+    func testSkullKingBonusesNeedTheBidMade() {
+        let bonus = SkullKingBonus(fourteens: 1, blackFourteen: 1, piratesCaught: 1,
+                                   mermaidsCaught: 1, kingCaught: 1)
+        XCTAssertEqual(bonus.points, 10 + 20 + 30 + 20 + 40)
+
+        let r = skRound(bids: [2, 2, 0], tricks: [2, 1, 0],
+                        bonuses: [bonus, bonus, bonus])
+        XCTAssertEqual(r.deltas(players: 3), [40 + 120, -10, 50 + 120],
+                       "Le pari manqué perd ses primes, le pari à zéro tenu les garde")
+    }
+
+    func testSkullKingBonusIsCappedAtWhatTheDeckHolds() {
+        // Trois 14 de couleur seulement, et une seule capture du Skull King.
+        XCTAssertEqual(SkullKingBonus(fourteens: 9, kingCaught: 4).points, 30 + 40)
+        XCTAssertEqual(SkullKingBonus(fourteens: -2).points, 0)
+
+        var b = SkullKingBonus()
+        b.bump(SkullKingBonus.kinds[0], by: -1)
+        XCTAssertEqual(b.fourteens, 0, "Une prime ne descend pas sous zéro")
+        for _ in 0..<9 { b.bump(SkullKingBonus.kinds[0], by: 1) }
+        XCTAssertEqual(b.fourteens, 3)
+    }
+
+    func testSkullKingEndsAfterTenRounds() {
+        let game = GameCatalog.game(id: "skullking")
+        XCTAssertNotNil(game, "skullking manque au catalogue")
+        XCTAssertEqual(game?.engine, .skullKing)
+        XCTAssertEqual(game?.roundLimit, SkullKingRound.roundCount)
+        XCTAssertEqual(game?.higherWins, true)
+        XCTAssertEqual(game?.defaultTarget, 0,
+                       "Aucun objectif de points : ce sont les manches qui arrêtent la partie")
+        XCTAssertFalse(game?.rules.isEmpty ?? true)
+
+        var s = session(gameId: "skullking", higherWins: true,
+                        roundLimit: SkullKingRound.roundCount)
+        for _ in 0..<9 { s.rounds.append([20, -10, 0]) }
+        XCTAssertFalse(s.isFinished)
+        s.rounds.append([20, -10, 0])
+        XCTAssertTrue(s.isFinished)
+        XCTAssertEqual(s.winnerIndex, 0)
+    }
+
+    /// Une manche détaillée se corrige en perdant son détail, comme à la belote
+    /// — l'interface doit pouvoir le dire avant.
+    func testSkullKingRoundIsStructured() {
+        var s = session(gameId: "skullking", higherWins: true,
+                        roundLimit: SkullKingRound.roundCount)
+        s.skullKingRounds = [skRound(bids: [1, 0, 0], tricks: [1, 0, 0])]
+        s.rounds = [[20, 50, 50]]
+        XCTAssertTrue(s.hasStructuredRound(at: 0))
+        XCTAssertFalse(s.hasStructuredRound(at: 1))
+    }
 }

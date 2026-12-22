@@ -96,6 +96,8 @@ struct HomeView: View {
                     MolkkyScoringView(sessionID: id)
                 } else if let s = store.session(id: id), s.gameId == "phase10" {
                     Phase10ScoringView(sessionID: id)
+                } else if let s = store.session(id: id), s.gameId == "skullking" {
+                    SkullKingScoringView(sessionID: id)
                 } else {
                     ScoringView(sessionID: id)
                 }

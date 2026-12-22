@@ -24,6 +24,7 @@ struct GameGlyph: View {
             case "dekal":       shiftedGrid
             case "phase10":     phaseList
             case "cinqrois":    crown
+            case "skullking":   skull
             default:            fallbackSymbol
             }
         }
@@ -180,6 +181,31 @@ struct GameGlyph: View {
             p.closeSubpath()
         }
         .fill(tint)
+    }
+
+    /// Skull King — un crâne : le thème du jeu, sans reprendre son
+    /// illustration, qui est déposée.
+    ///
+    /// Le crâne est plein et ses orbites sont découpées dedans plutôt que
+    /// dessinées par-dessus : à 17 pt, deux traits fins l'un sur l'autre se
+    /// referment en tache.
+    private var skull: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6.4 * u)
+                .frame(width: 14.4 * u, height: 13.2 * u)
+                .offset(y: -1.6 * u)
+            RoundedRectangle(cornerRadius: 1.6 * u)
+                .frame(width: 7.6 * u, height: 5.2 * u)
+                .offset(y: 5 * u)
+            Group {
+                Circle().frame(width: 3.8 * u, height: 3.8 * u).offset(x: -2.9 * u, y: -2.2 * u)
+                Circle().frame(width: 3.8 * u, height: 3.8 * u).offset(x: 2.9 * u, y: -2.2 * u)
+                RoundedRectangle(cornerRadius: 0.5 * u)
+                    .frame(width: 1.3 * u, height: 4.6 * u).offset(y: 5.2 * u)
+            }
+            .blendMode(.destinationOut)
+        }
+        .compositingGroup()
     }
 
     // MARK: Briques de dessin
