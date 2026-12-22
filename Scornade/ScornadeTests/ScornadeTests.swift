@@ -242,6 +242,26 @@ final class ScornadeTests: XCTestCase {
         XCTAssertEqual(game?.higherWins, false)
     }
 
+    func testCatalogCarriesTheTwoDecemberGames() {
+        let six = GameCatalog.game(id: "6quiprend")
+        XCTAssertNotNil(six, "6quiprend manque au catalogue")
+        XCTAssertEqual(six?.engine, .cumulativePoints)
+        XCTAssertEqual(six?.defaultTarget, 66)
+        XCTAssertEqual(six?.higherWins, false)
+        XCTAssertEqual(six?.roundLimit, 0, "L'objectif se règle au lancement, pas le nombre de manches")
+
+        let princesses = GameCatalog.game(id: "rebellesprincesses")
+        XCTAssertNotNil(princesses, "rebellesprincesses manque au catalogue")
+        XCTAssertEqual(princesses?.engine, .cumulativePoints)
+        XCTAssertEqual(princesses?.roundLimit, 5)
+        XCTAssertEqual(princesses?.defaultTarget, 0)
+        XCTAssertEqual(princesses?.higherWins, false)
+
+        for id in ["6quiprend", "rebellesprincesses"] {
+            XCTAssertFalse(GameCatalog.game(id: id)?.rules.isEmpty ?? true, "\(id) n'a pas de règles")
+        }
+    }
+
     // MARK: Skull King — on marque un pari, pas des plis
     //
     // Mêmes cas que `tests/engine.test.mjs` côté web : si les deux moteurs

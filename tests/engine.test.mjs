@@ -218,6 +218,39 @@ test("Skull King — un total négatif reste un total", () => {
   assert.equal(E.winnerIndex(s), 0);
 });
 
+test("6 qui prend ! se joue en 66 têtes de bœuf, au plus petit total", () => {
+  const g = gameById("6quiprend");
+  assert.equal(g.cat, "cartes");
+  assert.equal(g.engine, "cumul");
+  assert.equal(g.target, 66);
+  assert.equal(g.high, false);
+  assert.ok(g.rules.includes("têtes de bœuf"), "le barème doit être rappelé");
+
+  // L'objectif se règle au lancement : la règle officielle autorise un autre
+  // total, et une partie déjà enregistrée garde le sien.
+  const s = session({ target: 40, higherWins: false });
+  s.rounds.push([12, 5, 3]);
+  assert.equal(E.isFinished(s), false);
+  s.rounds.push([30, 5, 3]);
+  assert.equal(E.isFinished(s), true);
+  assert.equal(E.winnerIndex(s), 2);
+});
+
+test("Rebelles Princesses tient en cinq manches, au plus petit total", () => {
+  const g = gameById("rebellesprincesses");
+  assert.equal(g.engine, "cumul");
+  assert.equal(g.roundLimit, 5);
+  assert.equal(g.target, 0, "aucun objectif de points : ce sont les manches qui arrêtent");
+  assert.equal(g.high, false);
+
+  const s = session({ roundLimit: 5, higherWins: false });
+  for (let r = 0; r < 4; r++) s.rounds.push([3, 1, 5]);
+  assert.equal(E.isFinished(s), false);
+  s.rounds.push([3, 1, 5]);
+  assert.equal(E.isFinished(s), true);
+  assert.equal(E.winnerIndex(s), 1);
+});
+
 // --- Mölkky : les ratés ---------------------------------------------------
 
 test("Mölkky — trois ratés d'affilée éliminent, un lancer réussi remet à zéro", () => {
