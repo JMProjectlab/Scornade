@@ -7,23 +7,24 @@ struct PlayersView: View {
     @EnvironmentObject var store: Store
     @State private var newName = ""
     @State private var newEmail = ""
-    @State private var showDeleteConfirm = false
-    @State private var showLogin = false
     @State private var showFuse = false
     @State private var showMyCode = false
     @State private var showScanner = false
-    @AppStorage("sm.languagePreference") private var languagePreference = "system"
-    @Environment(\.locale) private var locale
 
     var body: some View {
         Form {
-            Section("Langue") {
-                Picker("Langue", selection: $languagePreference) {
-                    Text("Système (iOS)").tag("system")
-                    Text("Français").tag("fr")
-                    Text("English").tag("en")
+            Section("Ajouter un joueur") {
+                TextField("Nom", text: $newName)
+                TextField("E-mail (optionnel, pour la synchro)", text: $newEmail)
+                    .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                Button("Ajouter") {
+                    let trimmed = newName.trimmingCharacters(in: .whitespaces)
+                    guard !trimmed.isEmpty else { return }
+                    jmDismissKeyboard()
+                    store.addPlayer(name: trimmed, email: newEmail.isEmpty ? nil : newEmail)
+                    newName = ""; newEmail = ""
                 }
-                .pickerStyle(.menu)
+                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 
             Section {
@@ -42,20 +43,6 @@ struct PlayersView: View {
                 Text("Code joueur")
             } footer: {
                 Text("Scanner le code d'un autre joueur l'ajoute à vos joueurs sans rien taper, relié à son compte.")
-            }
-
-            Section("Ajouter un joueur") {
-                TextField("Nom", text: $newName)
-                TextField("E-mail (optionnel, pour la synchro)", text: $newEmail)
-                    .keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                Button("Ajouter") {
-                    let trimmed = newName.trimmingCharacters(in: .whitespaces)
-                    guard !trimmed.isEmpty else { return }
-                    jmDismissKeyboard()
-                    store.addPlayer(name: trimmed, email: newEmail.isEmpty ? nil : newEmail)
-                    newName = ""; newEmail = ""
-                }
-                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 
             Section("Joueurs") {
@@ -87,6 +74,45 @@ struct PlayersView: View {
                     }
                 }
             }
+        }
+        .navigationTitle("Joueurs")
+        .jmKeyboardDismissable()
+        .nightBackground()
+        .sheet(isPresented: $showFuse) {
+            FusePlayersSheet().environmentObject(store)
+        }
+        .sheet(isPresented: $showMyCode) {
+            if let invite = store.myInvite { MyPlayerCodeSheet(invite: invite) }
+        }
+        .sheet(isPresented: $showScanner) {
+            ScanPlayerSheet().environmentObject(store)
+        }
+    }
+}
+
+/// L'onglet « Compte » : la langue, l'état du compte, les liens légaux.
+///
+/// Ces réglages vivaient dans l'écran Joueurs, qui mélangeait trois sujets —
+/// des réglages, une identité et une liste. Chaque onglet de la barre du bas
+/// n'en traite plus qu'un.
+struct AccountView: View {
+    @EnvironmentObject var store: Store
+    @State private var showDeleteConfirm = false
+    @State private var showLogin = false
+    @AppStorage("sm.languagePreference") private var languagePreference = "system"
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Form {
+            Section("Langue") {
+                Picker("Langue", selection: $languagePreference) {
+                    Text("Système (iOS)").tag("system")
+                    Text("Français").tag("fr")
+                    Text("English").tag("en")
+                }
+                .pickerStyle(.menu)
+            }
+
             Section("Compte") {
                 if let u = store.currentUser {
                     HStack {
@@ -133,8 +159,7 @@ struct PlayersView: View {
                 }
             }
         }
-        .navigationTitle("Joueurs")
-        .jmKeyboardDismissable()
+        .navigationTitle("Compte")
         .nightBackground()
         .alert("Supprimer mes données ?", isPresented: $showDeleteConfirm) {
             Button("Supprimer", role: .destructive) { store.deleteAllData() }
@@ -144,15 +169,6 @@ struct PlayersView: View {
         }
         .sheet(isPresented: $showLogin) {
             LoginView().environmentObject(store)
-        }
-        .sheet(isPresented: $showFuse) {
-            FusePlayersSheet().environmentObject(store)
-        }
-        .sheet(isPresented: $showMyCode) {
-            if let invite = store.myInvite { MyPlayerCodeSheet(invite: invite) }
-        }
-        .sheet(isPresented: $showScanner) {
-            ScanPlayerSheet().environmentObject(store)
         }
     }
 

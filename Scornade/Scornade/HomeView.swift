@@ -1,5 +1,31 @@
 import SwiftUI
 
+/// La barre d'onglets du bas : chaque écran principal y a sa place, au pouce,
+/// au lieu de petites icônes en haut de l'accueil. L'accueil garde sa propre
+/// pile de navigation (`store.path`), les autres onglets ont la leur, pour que
+/// changer d'onglet ne perde pas où l'on en était.
+struct RootTabView: View {
+    var body: some View {
+        TabView {
+            HomeView()
+                .tabItem { Label("Parties", systemImage: "house.fill") }
+
+            NavigationStack { PlayersView() }
+                .tabItem { Label("Joueurs", systemImage: "person.2.fill") }
+
+            NavigationStack { StatsView() }
+                .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
+
+            // L'historique porte sa propre pile : il mène aux écrans de comptage.
+            HistoryView()
+                .tabItem { Label("Historique", systemImage: "clock.arrow.circlepath") }
+
+            NavigationStack { AccountView() }
+                .tabItem { Label("Compte", systemImage: "person.crop.circle") }
+        }
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var filter = "all"
@@ -59,48 +85,12 @@ struct HomeView: View {
             .navigationTitle("Scornade")
             .searchable(text: $query, prompt: "Rechercher un jeu")
             .nightBackground()
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    NavigationLink { StatsView() } label: { Image(systemName: "chart.bar") }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    NavigationLink { HistoryView() } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                }
-                ToolbarItem(placement: .navigationBarLeading) {
-                    NavigationLink { PlayersView() } label: { Image(systemName: "person.2") }
-                }
-            }
             .navigationDestination(for: Game.self) { game in
                 NewGameView(game: game) { newID in store.path.append(newID) }
+                    .toolbar(.hidden, for: .tabBar)
             }
             .navigationDestination(for: UUID.self) { id in
-                if let s = store.session(id: id), s.gameId == "coinche" {
-                    CoincheScoringView(sessionID: id)
-                } else if let s = store.session(id: id),
-                   let g = GameCatalog.game(id: s.gameId),
-                   g.engine == .contractPoints, g.isTeamGame {
-                    BeloteScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "tarot" {
-                    TarotScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "papayoo" {
-                    PayooScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "yams" {
-                    YamsScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "flechettes" {
-                    FlechettesScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "421" {
-                    Game421ScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "molkky" {
-                    MolkkyScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "phase10" {
-                    Phase10ScoringView(sessionID: id)
-                } else if let s = store.session(id: id), s.gameId == "skullking" {
-                    SkullKingScoringView(sessionID: id)
-                } else {
-                    ScoringView(sessionID: id)
-                }
+                ScoringDestination(sessionID: id)
             }
         }
     }
@@ -160,5 +150,46 @@ struct FilterPill: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// L'écran de comptage d'une partie : chaque jeu a le sien, et c'est ici qu'on
+/// choisit lequel. Vue à part parce que deux piles de navigation y mènent —
+/// l'accueil et l'historique —, chacune dans son onglet.
+struct ScoringDestination: View {
+    @EnvironmentObject var store: Store
+    let sessionID: UUID
+
+    var body: some View {
+        Group {
+            if let s = store.session(id: sessionID), s.gameId == "coinche" {
+                CoincheScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID),
+                      let g = GameCatalog.game(id: s.gameId),
+                      g.engine == .contractPoints, g.isTeamGame {
+                BeloteScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "tarot" {
+                TarotScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "papayoo" {
+                PayooScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "yams" {
+                YamsScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "flechettes" {
+                FlechettesScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "421" {
+                Game421ScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "molkky" {
+                MolkkyScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "phase10" {
+                Phase10ScoringView(sessionID: sessionID)
+            } else if let s = store.session(id: sessionID), s.gameId == "skullking" {
+                SkullKingScoringView(sessionID: sessionID)
+            } else {
+                ScoringView(sessionID: sessionID)
+            }
+        }
+        // Une partie prend tout l'écran : la barre d'onglets, sous le clavier et
+        // les boutons de validation, n'y serait que de l'encombrement.
+        .toolbar(.hidden, for: .tabBar)
     }
 }

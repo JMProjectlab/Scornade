@@ -26,7 +26,7 @@ struct ScornadeApp: App {
                 if store.currentUser == nil {
                     LoginView()
                 } else {
-                    HomeView()
+                    RootTabView()
                 }
             }
             .modifier(ReviewPrompt())

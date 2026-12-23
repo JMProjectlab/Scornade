@@ -10,6 +10,9 @@ struct HistoryView: View {
     @EnvironmentObject var store: Store
     @Environment(\.locale) private var locale
     @State private var pendingDeletion: ScoreSession?
+    /// L'historique a sa propre pile : ouvrir une partie depuis cet onglet y
+    /// reste, au lieu de pousser sur celle de l'accueil, dans un autre onglet.
+    @State private var path: [UUID] = []
 
     private var finished: [ScoreSession] {
         store.sessions.filter(\.isFinished).sorted { $0.date > $1.date }
@@ -23,38 +26,43 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        Group {
-            if finished.isEmpty {
-                ContentUnavailableView(
-                    "Aucune partie terminée",
-                    systemImage: "clock.arrow.circlepath",
-                    description: Text("Les parties que vous aurez terminées s'afficheront ici, et vous pourrez y revenir pour corriger les points.")
-                )
-            } else {
-                List {
-                    ForEach(finished) { session in
-                        Button { store.path.append(session.id) } label: {
-                            row(session)
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) { pendingDeletion = session } label: {
-                                Label("Supprimer", systemImage: "trash")
+        NavigationStack(path: $path) {
+            Group {
+                if finished.isEmpty {
+                    ContentUnavailableView(
+                        "Aucune partie terminée",
+                        systemImage: "clock.arrow.circlepath",
+                        description: Text("Les parties que vous aurez terminées s'afficheront ici, et vous pourrez y revenir pour corriger les points.")
+                    )
+                } else {
+                    List {
+                        ForEach(finished) { session in
+                            Button { path.append(session.id) } label: {
+                                row(session)
+                            }
+                            .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) { pendingDeletion = session } label: {
+                                    Label("Supprimer", systemImage: "trash")
+                                }
                             }
                         }
                     }
+                    .listStyle(.plain)
                 }
-                .listStyle(.plain)
             }
-        }
-        .navigationTitle("Historique")
-        .nightBackground()
-        .navigationBarTitleDisplayMode(.inline)
-        .alert("Supprimer cette partie ?", isPresented: deletionAlert, presenting: pendingDeletion) { session in
-            Button("Supprimer", role: .destructive) { store.deleteSession(id: session.id) }
-            Button("Annuler", role: .cancel) { pendingDeletion = nil }
-        } message: { _ in
-            Text("La partie disparaîtra de l'historique et des statistiques. C'est irréversible.")
+            .navigationTitle("Historique")
+            .nightBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: UUID.self) { id in
+                ScoringDestination(sessionID: id)
+            }
+            .alert("Supprimer cette partie ?", isPresented: deletionAlert, presenting: pendingDeletion) { session in
+                Button("Supprimer", role: .destructive) { store.deleteSession(id: session.id) }
+                Button("Annuler", role: .cancel) { pendingDeletion = nil }
+            } message: { _ in
+                Text("La partie disparaîtra de l'historique et des statistiques. C'est irréversible.")
+            }
         }
     }
 
