@@ -55,6 +55,7 @@ struct Phase10ScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -244,6 +245,7 @@ struct Phase10ScoringView: View {
     }
 
     private func validate(_ session: ScoreSession) {
+        jmDismissKeyboard()
         let n = session.entrants.count
         let deltas = (0..<n).map { i in i < inputs.count ? (Int(inputs[i]) ?? 0) : 0 }
         let flags = (0..<n).map { isDone($0) }

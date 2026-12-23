@@ -49,6 +49,7 @@ struct PayooScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

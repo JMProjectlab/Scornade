@@ -130,3 +130,31 @@ extension String {
         return String(trimmed.prefix(2)).uppercased()
     }
 }
+
+// MARK: - Clavier
+//
+// Les pavés numériques d'iOS n'ont pas de touche de retour : sans bouton
+// explicite, le clavier reste ouvert et recouvre le bouton « Valider ».
+// `jmDismissKeyboard()` le ferme depuis une action ; `.jmKeyboardDismissable()`
+// pose la barre « Terminé » au-dessus du clavier et ferme au glissement.
+
+func jmDismissKeyboard() {
+    UIApplication.shared.sendAction(
+        #selector(UIResponder.resignFirstResponder),
+        to: nil, from: nil, for: nil
+    )
+}
+
+extension View {
+    func jmKeyboardDismissable() -> some View {
+        self
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Terminé") { jmDismissKeyboard() }
+                        .font(.body.weight(.medium))
+                }
+            }
+    }
+}

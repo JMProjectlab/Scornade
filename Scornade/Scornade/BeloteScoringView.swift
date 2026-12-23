@@ -62,6 +62,7 @@ struct BeloteScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -422,6 +423,7 @@ struct BeloteScoringView: View {
     }
 
     private func validate() {
+        jmDismissKeyboard()
         // Les points en jeu sont inscrits dans la donne : le détail affiché
         // reste celui qui a servi au calcul, même des mois plus tard.
         let pending = session?.belotePending ?? 0

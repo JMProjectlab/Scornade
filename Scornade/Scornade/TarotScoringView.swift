@@ -55,6 +55,7 @@ struct TarotScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -275,6 +276,7 @@ struct TarotScoringView: View {
     }
 
     private func validate(_ session: ScoreSession) {
+        jmDismissKeyboard()
         store.addTarotRound(sessionID: sessionID, round: buildRound())
         resetForm()
     }

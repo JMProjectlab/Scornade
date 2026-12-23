@@ -57,6 +57,7 @@ struct RoundEditorSheet: View {
                 }
             }
             .navigationTitle("Manche \(roundNumber)")
+            .jmKeyboardDismissable()
             .nightBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
