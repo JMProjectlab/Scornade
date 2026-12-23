@@ -51,6 +51,7 @@ struct PlayersView: View {
                 Button("Ajouter") {
                     let trimmed = newName.trimmingCharacters(in: .whitespaces)
                     guard !trimmed.isEmpty else { return }
+                    jmDismissKeyboard()
                     store.addPlayer(name: trimmed, email: newEmail.isEmpty ? nil : newEmail)
                     newName = ""; newEmail = ""
                 }
@@ -133,6 +134,7 @@ struct PlayersView: View {
             }
         }
         .navigationTitle("Joueurs")
+        .jmKeyboardDismissable()
         .nightBackground()
         .alert("Supprimer mes données ?", isPresented: $showDeleteConfirm) {
             Button("Supprimer", role: .destructive) { store.deleteAllData() }

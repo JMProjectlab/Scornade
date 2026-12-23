@@ -1238,6 +1238,14 @@ export function bindEvents() {
     const el = ev.target.closest("[data-act]");
     if (!el) return;
     const act = el.dataset.act;
+
+    // Un pavé numérique mobile n'a pas de touche de retour, et
+    // `renderKeepingFocus` rend le focus au champ après chaque frappe : le
+    // clavier reste donc ouvert et recouvre le bouton « Valider ». Dès qu'une
+    // action part, on relâche le champ. Les valeurs sont déjà dans `scratch`,
+    // écrites à l'événement `input` : rien ne se perd.
+    const focused = document.activeElement;
+    if (focused && focused !== el && typeof focused.blur === "function") focused.blur();
     const session = currentSession();
 
     switch (act) {

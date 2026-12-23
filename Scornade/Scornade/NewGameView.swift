@@ -102,6 +102,7 @@ struct NewGameView: View {
             }
         }
         .navigationTitle(game.name)
+        .jmKeyboardDismissable()
         .nightBackground()
         // Premier lancement : aucun joueur. Le champ s'ouvre de lui-même.
         .onAppear { if store.players.isEmpty { showAddField = true } }

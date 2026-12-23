@@ -102,6 +102,7 @@ struct ScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -161,6 +162,7 @@ struct ScoringView: View {
     }
 
     private func validate(_ session: ScoreSession) {
+        jmDismissKeyboard()
         let deltas = inputs.map { Int($0) ?? 0 }
         store.addRound(sessionID: sessionID, deltas: deltas)
         inputs = Array(repeating: "", count: session.entrants.count)

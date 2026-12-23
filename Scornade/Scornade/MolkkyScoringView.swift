@@ -44,6 +44,7 @@ struct MolkkyScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -144,6 +145,7 @@ struct MolkkyScoringView: View {
 
     private func validate(_ session: ScoreSession, _ score: Int) {
         guard score >= 0, score <= 12 else { return }
+        jmDismissKeyboard()
         let currentTotal = session.total(current)
         let newTotal = currentTotal + score
         let delta: Int

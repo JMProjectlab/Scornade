@@ -60,6 +60,7 @@ struct CoincheScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -313,6 +314,7 @@ struct CoincheScoringView: View {
     }
 
     private func validate(_ session: ScoreSession) {
+        jmDismissKeyboard()
         store.addCoincheRound(sessionID: sessionID, round: buildRound())
         resetForm()
     }

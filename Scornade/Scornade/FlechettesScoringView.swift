@@ -43,6 +43,7 @@ struct FlechettesScoringView: View {
             .padding()
         }
         .navigationTitle(session.gameName)
+        .jmKeyboardDismissable()
         .nightBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -140,6 +141,7 @@ struct FlechettesScoringView: View {
 
     private func validate(_ session: ScoreSession, _ score: Int) {
         guard score >= 0, score <= 180 else { return }
+        jmDismissKeyboard()
         let remaining = session.total(current)
         let newRemaining = remaining - score
         if newRemaining < 0 || newRemaining == 1 {
