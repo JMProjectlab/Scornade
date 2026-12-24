@@ -58,6 +58,32 @@ jobs:
           </plist>
           EOF
 
+      # macos-15 démarre sur Xcode 16.4, qui porte le SDK iOS 18.5 — celui
+      # qu'Apple refuse depuis 2026. Compiler avec lui donne du vert sans rien
+      # dire de la version soumise : ios-release.yml, lui, retient un Xcode 26.
+      # Ce contrôle doit compiler avec le même, sinon il ne contrôle plus rien.
+      # Même logique que dans ios-release.yml, volontairement dupliquée : les
+      # deux workflows doivent pouvoir évoluer séparément.
+      - name: Choisir un Xcode qui porte le SDK iOS 26
+        run: |
+          retenu=""
+          for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V); do
+            version=$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null \
+              | head -1 | awk '{print $2}')
+            majeure=${version%%.*}
+            case "$majeure" in
+              ''|*[!0-9]*) continue ;;
+            esac
+            [ "$majeure" -ge 26 ] && retenu="$app"
+          done
+          if [ -z "$retenu" ]; then
+            echo "Aucun Xcode 26 ou plus sur ce runner. Présents :" >&2
+            ls -d /Applications/Xcode*.app >&2
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$retenu/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Xcode retenu : $retenu"
+
       - name: Version de Xcode
         run: xcodebuild -version && xcodebuild -list -project Scornade/Scornade.xcodeproj
 
