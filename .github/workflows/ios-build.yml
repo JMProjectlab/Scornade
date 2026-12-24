@@ -27,7 +27,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Version épinglée, comme dans ios-release.yml. `macos-latest` est un alias
+    # mouvant : quand GitHub le fait pointer vers une nouvelle image, les jobs
+    # d'un dépôt public gratuit n'obtiennent plus de machine et sont annulés au
+    # bout de quinze minutes, sans exécuter la moindre étape. Six fois entre le
+    # 22 et le 24/12/2026, pendant qu'ios-release.yml, épinglé, restait sain.
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
