@@ -13,5 +13,16 @@ DerivedData/
 # Firebase — propre à ton projet, pas au dépôt
 GoogleService-Info.plist
 
+# Clés privées Apple (Sign in with Apple, App Store Connect API). Une clé .p8
+# ne peut être téléchargée qu'UNE FOIS depuis le portail développeur : si elle
+# fuite, il faut la révoquer et en régénérer une.
+*.p8
+
+# Certificats et profils de signature
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+
 # Node — seulement pour les outils (génération des visuels)
 node_modules/
