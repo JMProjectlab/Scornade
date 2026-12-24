@@ -42,7 +42,7 @@ Puis :
 
 Dans les réglages du projet → **Ajouter une application** → iOS.
 
-- Identifiant du bundle : `JMProject.Scornade`
+- Identifiant du bundle : `com.jmprojectlab.scornade`
 - Télécharger **`GoogleService-Info.plist`**
 - Le glisser dans Xcode, dans le dossier `Scornade/Scornade/`, en cochant
   « Copy items if needed » et en visant la cible **Scornade**
