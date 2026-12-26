@@ -745,6 +745,7 @@ function scoringDarts(session) {
       `🎯 ${session.entrants[w].name} remporte les fléchettes en ${session.rounds.length} volées ! Compté avec Scornade.`,
       { replay: "Rejouer (501)" });
   } else {
+    const turnNote = E.noteForTurn(scratch.note, scratch.current);
     right = `<div class="card">
       <div style="display:flex;justify-content:space-between;margin-bottom:12px">
         <span class="hint" style="margin:0">Volée de ${esc(session.entrants[scratch.current].name)}</span>
@@ -759,7 +760,7 @@ function scoringDarts(session) {
       `</div><div class="chips">
         <button class="chip" data-act="dart" data-v="0">Manqué (0)</button>
         <button class="chip" data-act="undo" ${session.rounds.length ? "" : "disabled"}>Annuler</button></div>
-      ${scratch.note ? `<p class="note">${esc(scratch.note)}</p>` : ""}</div>`;
+      ${turnNote ? `<p class="note">${esc(turnNote)}</p>` : ""}</div>`;
   }
   return { left, right };
 }
@@ -786,6 +787,7 @@ function scoringMolkky(session) {
     right = winnerBlock(session, `50 points pile · ${session.rounds.length} lancers`,
       `🏆 ${session.entrants[w].name} remporte le Mölkky avec 50 points pile ! Compté avec Scornade.`);
   } else {
+    const turnNote = E.noteForTurn(scratch.note, scratch.current);
     right = `<div class="card">
       <div style="display:flex;justify-content:space-between;margin-bottom:12px">
         <span class="hint" style="margin:0">Lancer de ${esc(session.entrants[scratch.current].name)}</span>
@@ -796,7 +798,7 @@ function scoringMolkky(session) {
       `</div><div class="chips">
         <button class="chip" data-act="molkky" data-v="0">Raté (0)</button>
         <button class="chip" data-act="undo" ${session.rounds.length ? "" : "disabled"}>Annuler</button></div>
-      ${scratch.note ? `<p class="note">${esc(scratch.note)}</p>` : ""}
+      ${turnNote ? `<p class="note">${esc(turnNote)}</p>` : ""}
       <p class="hint" style="margin:12px 0 0">Trois ratés d'affilée éliminent le joueur.</p></div>`;
   }
   return { left, right };
@@ -1213,15 +1215,17 @@ function currentSession() { return view.id ? S.sessionById(view.id) : null; }
 
 function playTurn(session, outcome) {
   if (!outcome) return;
+  // Le joueur qui lance, retenu avant que la main passe : c'est lui que le
+  // résultat du lancer concerne, et `scratch.current` ne le désigne plus après
+  // l'avance.
+  const thrower = scratch.current;
   const deltas = session.entrants.map(() => 0);
-  deltas[scratch.current] = outcome.delta;
-  const note = outcome.note;
-  const advance = outcome.advance;
+  deltas[thrower] = outcome.delta;
   S.addRound(session, deltas);
-  scratch.note = note;
-  if (advance) {
+  scratch.note = outcome.note ? { player: thrower, text: outcome.note } : null;
+  if (outcome.advance) {
     const n = session.entrants.length;
-    let next = (scratch.current + 1) % n;
+    let next = (thrower + 1) % n;
     let guard = 0;
     while (session.molkkyOut?.[next] && guard < n) { next = (next + 1) % n; guard++; }
     scratch.current = next;
@@ -1454,7 +1458,7 @@ export function bindEvents() {
         const before = scratch.current;
         playTurn(session, E.molkkyThrow(session, before, score));
         if (E.molkkyMiss(session, before, score === 0)) {
-          scratch.note = "Trois ratés — joueur éliminé.";
+          scratch.note = { player: before, text: "Trois ratés — joueur éliminé." };
         }
         S.commit();
         render();

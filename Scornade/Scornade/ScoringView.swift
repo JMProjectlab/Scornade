@@ -219,6 +219,17 @@ struct EntrantRow: View {
     }
 }
 
+/// Le message de résultat d'un lancer, avec le joueur qu'il concerne.
+///
+/// Le texte seul était porté par l'écran : « Raté ! Retour à 25 points. »
+/// restait affiché sous le panneau du joueur suivant, qui n'avait rien raté.
+/// En retenant le lanceur, le panneau ne rend le message que pour lui, et la
+/// main qui passe l'efface. Même rôle que `noteForTurn` côté web.
+struct TurnNote: Equatable {
+    let player: Int
+    let text: String
+}
+
 struct WinnerBanner: View {
     let name: String
     let detail: String

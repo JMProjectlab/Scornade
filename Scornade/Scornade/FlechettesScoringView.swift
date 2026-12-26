@@ -7,7 +7,7 @@ struct FlechettesScoringView: View {
 
     @State private var current = 0
     @State private var entryStr = ""
-    @State private var note: String?
+    @State private var note: TurnNote?
 
     private let quick = [26, 41, 45, 60, 85, 100, 140, 180]
     private var session: ScoreSession? { store.session(id: sessionID) }
@@ -114,8 +114,10 @@ struct FlechettesScoringView: View {
                 .buttonStyle(.bordered)
                 .disabled(session.rounds.isEmpty)
             }
-            if let note {
-                Text(note).font(.caption.weight(.medium)).foregroundStyle(Color.danger)
+            // Le message appartient à la volée, donc au lanceur : sitôt la main
+            // passée, il n'a plus rien à dire dans ce panneau.
+            if let note, note.player == current {
+                Text(note.text).font(.caption.weight(.medium)).foregroundStyle(Color.danger)
             }
         }
         .padding(14)
@@ -147,7 +149,8 @@ struct FlechettesScoringView: View {
         if newRemaining < 0 || newRemaining == 1 {
             // Bust : le score n'est pas décompté (impossible de finir sur 1 avec un double)
             record(session, 0)
-            note = String(localized: "Bust ! La volée ne compte pas.", locale: locale)
+            note = TurnNote(player: current,
+                            text: String(localized: "Bust ! La volée ne compte pas.", locale: locale))
         } else {
             record(session, score)
             note = nil
