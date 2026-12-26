@@ -147,6 +147,18 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.02em; line-height: 1
 
 .content { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 16px 16px 72px; }
 
+/* Pied de page : le lien de retour vers l'atelier, posé en fin de contenu
+   pour qu'il suive le texte sur téléphone comme sur ordinateur. Le rail de
+   navigation disparaît sous 900 px, un lien qui n'y vivrait que serait
+   invisible sur un téléphone. */
+.site-foot {
+  margin-top: 44px; padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px; color: var(--ink-2); text-align: center;
+}
+.site-foot a { color: var(--ink-2); }
+.site-foot a:hover { color: var(--blue); }
+
 /* ---------- boutons et contrôles ---------- */
 
 button { font: inherit; letter-spacing: -.012em; cursor: pointer; }
