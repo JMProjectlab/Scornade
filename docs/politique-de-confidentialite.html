@@ -101,9 +101,9 @@
 <div class="wrap">
 
   <h1>Politique de confidentialité de Scornade</h1>
-  <p class="updated">Dernière mise à jour : 06/08/2026</p>
+  <p class="updated">Dernière mise à jour : 26/12/2026</p>
 
-  <p class="lead">Scornade est une application de comptage de scores pour jeux de cartes, de société, de dés et d'adresse. Cette page explique quelles données l'application traite, pourquoi, et comment les contrôler.</p>
+  <p class="lead">Scornade est une application de comptage de scores pour jeux de cartes, de société, de dés et d'adresse. Elle existe en trois versions : l'application iPhone, l'application Android et le site web. Cette page explique quelles données chacune traite, pourquoi, et comment les contrôler.</p>
 
   <h2>Qui est responsable du traitement</h2>
   <p>
@@ -111,54 +111,71 @@
     Contact : <a href="mailto:jimmy.mieuzet@gmail.com">jimmy.mieuzet@gmail.com</a>
   </p>
 
+  <h2>Le compte est facultatif</h2>
+  <p>Scornade s'utilise <strong>sans compte</strong>. Le premier écran propose « Continuer sans compte », et l'application est alors entière : tous les jeux, l'historique et les statistiques.</p>
+  <p><strong>Sans compte</strong>, vos joueurs et vos parties restent sur l'appareil — dans l'application sur iPhone, dans la mémoire du navigateur sur Android et sur le site. Rien de ce que vous saisissez ne part sur le réseau, et aucune donnée d'identité ne vous est demandée.</p>
+  <p><strong>Avec un compte</strong>, créé par une connexion avec Apple ou avec Google, vos joueurs et vos parties sont en plus synchronisés. C'est ce qui permet de les retrouver sur vos autres appareils et de les récupérer si vous changez de téléphone.</p>
+  <p>Le passage d'un mode à l'autre vous appartient. Si vous vous connectez après avoir joué sans compte, l'application vous demande si vous voulez importer ces parties dans le compte. Refuser les laisse sur l'appareil.</p>
+  <p>Dans les deux cas, l'application fonctionne hors ligne. Avec un compte, les parties saisies sans réseau sont conservées sur l'appareil puis envoyées automatiquement au retour de la connexion.</p>
+
   <h2>Quelles données sont collectées</h2>
   <table>
     <tr><th>Donnée</th><th>Quand</th><th>Pourquoi</th></tr>
     <tr>
-      <td>Identifiant, nom et e-mail</td>
-      <td>Connexion avec Apple ou avec Google</td>
-      <td>Créer votre compte et identifier vos parties</td>
+      <td>Identifiant de compte, nom et e-mail</td>
+      <td><strong>Seulement si vous vous connectez</strong> avec Apple ou avec Google</td>
+      <td>Créer votre compte et y rattacher vos parties</td>
     </tr>
     <tr>
       <td>Noms des joueurs que vous ajoutez</td>
-      <td>Écran « Joueurs »</td>
+      <td>Écran « Joueurs ». Sur l'appareil sans compte, synchronisés avec un compte</td>
       <td>Afficher les scores et les statistiques par joueur</td>
     </tr>
     <tr>
       <td>E-mail d'un joueur (facultatif)</td>
-      <td>Ajout d'un joueur</td>
+      <td>Ajout d'un joueur. Sur l'appareil sans compte, synchronisé avec un compte</td>
       <td>Champ optionnel, prévu pour une future synchronisation entre appareils</td>
     </tr>
     <tr>
       <td>Historique des parties (scores, dates, jeux joués)</td>
-      <td>Usage normal de l'application</td>
+      <td>Usage normal. Sur l'appareil sans compte, synchronisé avec un compte</td>
       <td>Comptage des points et statistiques</td>
     </tr>
+    <tr>
+      <td>Code joueur : votre identifiant de compte, votre nom et, s'il est renseigné, votre e-mail</td>
+      <td>Seulement si vous faites scanner votre code à un autre joueur ou que vous lui envoyez le lien</td>
+      <td>Vous ajouter à ses joueurs, relié à votre compte</td>
+    </tr>
   </table>
-  <p>Scornade ne demande jamais l'accès à vos contacts, votre position, vos photos, votre caméra ou votre micro. L'application ne contient aucune publicité, aucun outil d'analyse d'audience et aucun traceur tiers.</p>
-
-  <h2>Un compte est nécessaire</h2>
-  <p>Scornade demande une connexion avec Apple ou avec Google. C'est ce qui permet de retrouver vos parties sur vos autres appareils et de les récupérer si vous changez de téléphone. Il n'existe pas d'usage sans compte.</p>
-  <p>Une fois connecté, l'application fonctionne hors ligne : les parties saisies sans réseau sont conservées sur l'appareil puis envoyées automatiquement au retour de la connexion.</p>
+  <p>Scornade ne demande jamais l'accès à vos contacts, votre position, vos photos ou votre micro. L'application iPhone demande l'<strong>appareil photo</strong> à un seul endroit, et seulement si vous vous y rendez : scanner le code joueur d'un ami pour l'ajouter à vos joueurs. Le code lu devient aussitôt une fiche joueur ; aucune image n'est enregistrée ni transmise. Refuser cet accès laisse le reste de l'application intact. Les versions Android et web ne demandent aucune autorisation de ce genre.</p>
+  <p>L'application ne contient aucune publicité, aucun outil d'analyse d'audience et aucun traceur tiers.</p>
 
   <h2>Où sont stockées les données</h2>
-  <p>Vos joueurs et vos parties sont synchronisés dans <strong>Google Firebase</strong> (services Firebase Authentication et Cloud Firestore), sur des serveurs situés dans l'<strong>Union européenne</strong>. Vos données sont rangées sous un identifiant propre à votre compte : les règles de sécurité du serveur n'autorisent leur lecture et leur écriture qu'à vous seul. Ni Jimmy Mieuzet, ni un autre utilisateur de l'application n'y a accès.</p>
-  <p>Une copie locale est également conservée sur votre appareil pour un fonctionnement instantané, y compris hors connexion.</p>
+  <p><strong>Sans compte</strong>, elles ne sont stockées que sur votre appareil, et nulle part ailleurs. Il n'en existe aucune copie sur un serveur : désinstaller l'application, ou effacer les données du navigateur pour le site, les efface définitivement.</p>
+  <p><strong>Avec un compte</strong>, vos joueurs et vos parties sont synchronisés dans <strong>Google Firebase</strong> (services Firebase Authentication et Cloud Firestore), sur des serveurs situés dans l'<strong>Union européenne</strong>. Vos données sont rangées sous un identifiant propre à votre compte : les règles de sécurité du serveur n'autorisent leur lecture et leur écriture qu'à vous seul. Ni Jimmy Mieuzet, ni un autre utilisateur de l'application n'y a accès. Une copie locale est également conservée sur votre appareil pour un fonctionnement instantané, y compris hors connexion.</p>
+  <p>Dans les deux cas, avec ou sans compte, l'application lit auprès de Firebase le <strong>catalogue des jeux</strong> : c'est ce qui permet de corriger la règle ou le libellé d'un jeu sans publier une nouvelle version. Cette lecture est la même pour tout le monde et n'envoie rien qui vous concerne. Comme toute requête sur Internet, elle fait connaître votre adresse IP au serveur qui répond.</p>
 
   <h2>Avec qui les données sont partagées</h2>
   <p>Scornade ne vend, ne loue et ne partage vos données avec aucune régie publicitaire ni aucun tiers commercial. Les seuls destinataires techniques, en tant que sous-traitants, sont :</p>
   <ul>
-    <li><strong>Apple</strong>, pour l'authentification via « Se connecter avec Apple » ;</li>
-    <li><strong>Google Ireland Limited</strong> (Firebase), pour l'hébergement et la synchronisation de vos joueurs et de vos parties.</li>
+    <li><strong>Apple</strong>, pour l'authentification via « Se connecter avec Apple », si vous l'utilisez ;</li>
+    <li><strong>Google Ireland Limited</strong> (Firebase), pour l'authentification et la synchronisation de vos joueurs et de vos parties si vous avez un compte, et pour la lecture du catalogue des jeux dans tous les cas ;</li>
+    <li><strong>GitHub, Inc.</strong>, qui héberge le site (GitHub Pages) et en sert les pages à votre navigateur.</li>
   </ul>
+  <p>Un partage entre joueurs existe, mais c'est vous qui le déclenchez : faire scanner votre code joueur, ou en envoyer le lien, transmet votre nom, votre identifiant de compte et, s'il est renseigné, votre e-mail à la personne qui le reçoit. Tant que vous ne le faites pas, aucun autre utilisateur ne voit quoi que ce soit de vous.</p>
 
   <h2>Combien de temps les données sont conservées</h2>
-  <p>Vos données sont conservées tant que vous utilisez l'application et n'avez pas demandé leur suppression. Vous pouvez les effacer à tout moment.</p>
+  <p>Vos données sont conservées tant que vous utilisez l'application et n'avez pas demandé leur suppression. Vous pouvez les effacer à tout moment. Sans compte, elles ne quittent l'appareil que si vous les effacez ou si vous désinstallez l'application.</p>
 
   <h2>Vos droits</h2>
   <p>Conformément au RGPD, vous disposez d'un droit d'accès, de rectification, d'effacement et de portabilité de vos données.</p>
   <div class="card">
-    <strong>Pour supprimer vos données</strong> : ouvrez Scornade → onglet Joueurs → « Supprimer mes données ». Cette action efface immédiatement et irréversiblement vos joueurs, vos parties et votre compte, sur cet appareil comme sur le serveur.
+    <strong>Pour supprimer vos données</strong> :
+    <ul style="margin:10px 0 0">
+      <li><strong>iPhone</strong> : onglet <em>Compte</em> → « Supprimer mes données ».</li>
+      <li><strong>Android et site web</strong> : écran <em>Joueurs</em> → « Supprimer mes données ».</li>
+    </ul>
+    <p style="margin:10px 0 0">Cette action efface immédiatement et irréversiblement vos joueurs et vos parties sur cet appareil et, si vous avez un compte, sur le serveur ainsi que le compte lui-même. Sans compte, il n'y a rien à effacer ailleurs que sur l'appareil.</p>
   </div>
   <p>Pour toute autre demande (accès, rectification, question), contactez <a href="mailto:jimmy.mieuzet@gmail.com">jimmy.mieuzet@gmail.com</a>. Vous pouvez aussi introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>).</p>
 
@@ -166,7 +183,7 @@
   <p>Scornade ne cible pas spécifiquement les enfants et ne collecte pas sciemment de données concernant des mineurs de moins de 15 ans sans l'accord d'un parent ou tuteur légal.</p>
 
   <h2>Sécurité</h2>
-  <p>Les échanges sont chiffrés en transit (TLS) et les données chiffrées au repos par Google Firebase. L'accès est cloisonné par compte au moyen de règles de sécurité côté serveur : une requête portant sur les données d'un autre utilisateur est rejetée par le serveur lui-même, et non seulement par l'application.</p>
+  <p>Les échanges sont chiffrés en transit (TLS) et les données chiffrées au repos par Google Firebase. L'accès est cloisonné par compte au moyen de règles de sécurité côté serveur : une requête portant sur les données d'un autre utilisateur est rejetée par le serveur lui-même, et non seulement par l'application. Sans compte, la question ne se pose pas : rien n'est déposé sur un serveur, et vos données sont protégées par l'appareil lui-même.</p>
 
   <h2>Modifications de cette politique</h2>
   <p>Cette politique peut être mise à jour, notamment en cas d'ajout de fonctionnalité impliquant de nouvelles données. La date de mise à jour en haut de page reflète la dernière version.</p>

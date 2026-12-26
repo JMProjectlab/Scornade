@@ -214,17 +214,23 @@ Dans **Signing & Capabilities** de la cible Scornade :
    Authentication doivent disparaître (c'est ce qu'exige la règle 5.1.1(v)
    d'Apple sur la suppression de compte).
 
-## La connexion est obligatoire
+## La connexion est facultative
 
-Il n'y a plus de mode invité : on entre dans l'application par Apple ou par
-Google, sans autre porte. Deux conséquences à garder en tête.
+L'écran d'entrée propose Apple, Google et **« Continuer sans compte »**. Ce
+troisième bouton ouvre le mode local (`AuthMode.guest` côté iOS, `state.guest`
+côté web) : l'application est entière, tout reste sur l'appareil, et rien ne
+part sur le réseau. Trois conséquences à garder en tête.
 
-**Au tout premier lancement, le réseau est indispensable.** Une fois connecté,
-Firebase conserve la session et l'application se relance et fonctionne hors
-ligne sans problème — mais quelqu'un qui installe Scornade dans un endroit sans
-réseau ne pourra pas s'en servir. C'est le prix d'un compte obligatoire.
+**Le réseau n'est indispensable à aucun lancement.** Sans compte, l'application
+s'utilise hors ligne dès la première ouverture. Avec un compte, Firebase
+conserve la session après la première connexion et l'application se relance
+hors ligne sans problème.
 
-**Prévois un compte de test pour la revue Apple.** Les relecteurs refusent
-régulièrement les applications dont ils ne peuvent pas franchir l'écran de
-connexion. Renseigne des identifiants de démonstration dans App Store Connect,
-rubrique « Informations de connexion ».
+**Aucun compte de démonstration n'est à fournir aux relecteurs.** Apple comme
+Google franchissent l'écran d'entrée par « Continuer sans compte ». Le dire
+explicitement dans les notes de revue : un relecteur qui cherche un identifiant
+sans le trouver bloque la soumission.
+
+**Ce qui est saisi sans compte n'est pas perdu.** À la première connexion,
+l'application propose d'importer les joueurs et les parties du mode local dans
+le compte ; un refus les laisse où ils sont et la question n'est plus posée.
