@@ -197,7 +197,15 @@ button:disabled { opacity: .45; cursor: default; }
   flex: 1 1 auto; min-width: 68px; border: 1.5px solid var(--hairline); border-radius: 10px;
   background: var(--bg); color: var(--ink-2); padding: 10px 10px; font-size: 14px;
 }
-.chip:hover { border-color: var(--ink-2); }
+/* Le survol ne vaut que pour un vrai pointeur. Sur un écran tactile, iOS
+   Safari laisse l'état :hover sur le dernier élément touché jusqu'au toucher
+   suivant — et comme le pavé de touches est redessiné aux mêmes coordonnées
+   après chaque lancer, la touche du lancer précédent gardait son liseré clair
+   pendant tout le tour du joueur suivant. On lisait une touche marquée qui ne
+   l'était pas. Voir l'issue #49. */
+@media (hover: hover) {
+  .chip:hover { border-color: var(--ink-2); }
+}
 .chip[aria-pressed="true"] { background: var(--tint); border-color: var(--blue); color: var(--blue-deep); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .chip.suit { flex: 0 0 auto; min-width: 52px; font-size: 18px; }
