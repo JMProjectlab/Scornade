@@ -112,7 +112,7 @@ struct LoginView: View {
                                locale: locale)
             return
         }
-        guard let presenter = Self.topViewController() else { return }
+        guard let presenter = topViewController() else { return }
 
         isWorking = true
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
@@ -151,16 +151,6 @@ struct LoginView: View {
                 }
             }
         }
-    }
-
-    /// Contrôleur à partir duquel présenter la feuille Google.
-    private static func topViewController() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        var top = scene?.keyWindow?.rootViewController
-        while let presented = top?.presentedViewController { top = presented }
-        return top
     }
 
     // MARK: Apple
@@ -238,5 +228,148 @@ enum AppleNonce {
         SHA256.hash(data: Data(input.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
+    }
+}
+
+/// Contrôleur à partir duquel présenter une feuille de connexion.
+private func topViewController() -> UIViewController? {
+    let scene = UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .first { $0.activationState == .foregroundActive }
+    var top = scene?.keyWindow?.rootViewController
+    while let presented = top?.presentedViewController { top = presented }
+    return top
+}
+
+// MARK: Reconnexion
+
+/// Refait la connexion du compte ouvert, sans le déconnecter ni rien changer à
+/// ses données.
+///
+/// Firebase n'efface un compte que si la connexion est récente — quelques
+/// minutes. Une session restaurée au lancement ne l'est jamais : sans cette
+/// reprise, la suppression de compte échouait pour presque tout le monde.
+///
+/// On ne passe pas par `LoginView` : s'y connecter ouvre une session, avec son
+/// chargement d'espace et sa proposition d'import. Ici il s'agit seulement de
+/// prouver à Firebase que c'est la même personne, sur le même compte.
+@MainActor
+enum Reauthentication {
+    enum Failure: Error {
+        /// La feuille a été refermée sans aller au bout. Ce n'est pas une
+        /// panne, et ça ne se dit pas comme une panne.
+        case cancelled
+        /// Aucun fournisseur utilisable sur cette version.
+        case unavailable
+    }
+
+    /// Redemande ses identifiants à l'utilisateur, avec le fournisseur de son
+    /// compte, puis remet la connexion à neuf côté Firebase.
+    static func refresh(_ user: User) async throws {
+        // Le fournisseur tel que Firebase le connaît. Même choix que côté site,
+        // où il se lit dans `providerData[0].providerId`.
+        let credential = user.providerData.first?.providerID == "apple.com"
+            ? try await appleCredential()
+            : try await googleCredential()
+        try await user.reauthenticate(with: credential)
+    }
+
+    private static func appleCredential() async throws -> AuthCredential {
+        let nonce = AppleNonce.random()
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.fullName, .email]
+        // Firebase reçoit le nonce haché par Apple et le compare au nonce en
+        // clair : un jeton intercepté ne sert donc pas ailleurs.
+        request.nonce = AppleNonce.sha256(nonce)
+
+        let authorization = try await AppleReauthDelegate().run(request)
+        guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = cred.identityToken,
+              let token = String(data: tokenData, encoding: .utf8) else {
+            throw Failure.unavailable
+        }
+        return OAuthProvider.appleCredential(withIDToken: token,
+                                             rawNonce: nonce,
+                                             fullName: cred.fullName)
+    }
+
+    private static func googleCredential() async throws -> AuthCredential {
+        guard FirebaseSupport.isAvailable,
+              let clientID = FirebaseApp.app()?.options.clientID,
+              let presenter = topViewController() else {
+            throw Failure.unavailable
+        }
+        GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+        let result: GIDSignInResult = try await withCheckedThrowingContinuation { continuation in
+            GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
+                if let error {
+                    let failure: Error = (error as NSError).code == GIDSignInError.canceled.rawValue
+                        ? Failure.cancelled
+                        : error
+                    continuation.resume(throwing: failure)
+                } else if let result {
+                    continuation.resume(returning: result)
+                } else {
+                    continuation.resume(throwing: Failure.unavailable)
+                }
+            }
+        }
+        guard let idToken = result.user.idToken?.tokenString else { throw Failure.unavailable }
+        return GoogleAuthProvider.credential(withIDToken: idToken,
+                                             accessToken: result.user.accessToken.tokenString)
+    }
+}
+
+/// Le contrôleur Apple ne retient ni son délégué ni lui-même : sans la
+/// référence que cet objet garde sur soi, les deux disparaissent dès la fin de
+/// `performRequests()`, la feuille ne rappelle personne, et l'attente ne finit
+/// jamais. C'est aussi pourquoi `LoginView` peut se contenter de
+/// `SignInWithAppleButton`, qui tient ce cycle de vie à notre place — mais ce
+/// bouton est une vue, et on a besoin ici d'un appel.
+private final class AppleReauthDelegate: NSObject,
+                                         ASAuthorizationControllerDelegate,
+                                         ASAuthorizationControllerPresentationContextProviding {
+    private var continuation: CheckedContinuation<ASAuthorization, Error>?
+    private var retained: AppleReauthDelegate?
+    private var controller: ASAuthorizationController?
+
+    func run(_ request: ASAuthorizationAppleIDRequest) async throws -> ASAuthorization {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            self.retained = self
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.controller = controller
+            controller.performRequests()
+        }
+    }
+
+    /// Une continuation se reprend une fois et une seule : tout passe par ici.
+    private func finish(_ result: Result<ASAuthorization, Error>) {
+        continuation?.resume(with: result)
+        continuation = nil
+        controller = nil
+        retained = nil
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithAuthorization authorization: ASAuthorization) {
+        finish(.success(authorization))
+    }
+
+    func authorizationController(controller: ASAuthorizationController,
+                                 didCompleteWithError error: Error) {
+        let failure: Error = (error as? ASAuthorizationError)?.code == .canceled
+            ? Reauthentication.Failure.cancelled
+            : error
+        finish(.failure(failure))
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?
+            .keyWindow ?? ASPresentationAnchor()
     }
 }

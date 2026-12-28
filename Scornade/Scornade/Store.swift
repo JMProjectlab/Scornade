@@ -584,14 +584,16 @@ final class Store: ObservableObject {
         save()
     }
 
-    /// Ce que la suppression n'a pas pu faire. Avant, ces deux cas étaient
-    /// avalés par un `try?` : l'écran se vidait, l'utilisateur croyait tout
-    /// effacé, et le compte restait.
+    /// Ce que la suppression n'a pas pu faire. Ces cas étaient avalés par un
+    /// `try?` : l'écran se vidait, l'utilisateur croyait tout effacé, et le
+    /// compte restait.
     enum DeleteFailure: Error {
-        /// Firebase n'efface un compte que si la connexion est récente. Une
-        /// session restaurée au lancement ne l'est jamais : c'est le cas
-        /// courant, pas l'exception.
+        /// La feuille de reconnexion a été refermée. Rien n'a été effacé.
+        case cancelled
+        /// La reconnexion a eu lieu mais n'a pas suffi.
         case needsRecentLogin
+        /// Le compte choisi à la reconnexion n'est pas celui qui est ouvert.
+        case wrongAccount
         /// Le serveur a refusé ou n'a pas répondu.
         case server
     }
@@ -614,14 +616,13 @@ final class Store: ObservableObject {
     /// ne peut pas échouer.
     func deleteAllData() async throws {
         if syncEnabled, let user = Auth.auth().currentUser {
-            // La fraîcheur de la connexion se vérifie avant le premier
-            // effacement. Refuser ici laisse les parties et le compte entiers ;
-            // refuser après le lot de suppressions laisserait un compte sans
+            // La fraîcheur de la connexion se règle avant le premier
+            // effacement. Échouer ici laisse les parties et le compte entiers ;
+            // échouer après le lot de suppressions laisserait un compte sans
             // données, ce que personne n'a demandé.
-            guard let authDate = try? await user.getIDTokenResult().authDate,
-                  Date().timeIntervalSince(authDate) < Self.recentLoginWindow else {
-                throw DeleteFailure.needsRecentLogin
-            }
+            let fresh = (try? await user.getIDTokenResult().authDate)
+                .map { Date().timeIntervalSince($0) < Self.recentLoginWindow } ?? false
+            if !fresh { try await refreshLogin(of: user) }
 
             let root = db.collection("users").document(user.uid)
             let batch = db.batch()
@@ -636,13 +637,35 @@ final class Store: ObservableObject {
                 // Le compte lui-même part avec les données : c'est ce qu'exige la
                 // règle 5.1.1(v) d'Apple sur la suppression de compte depuis l'app.
                 try await user.delete()
+            } catch let error where (error as NSError).code == AuthErrorCode.requiresRecentLogin.rawValue {
+                // Notre marge peut être plus large que celle du serveur : une
+                // dernière reconnexion plutôt qu'un compte laissé derrière.
+                try await refreshLogin(of: user)
+                do {
+                    try await user.delete()
+                } catch {
+                    throw DeleteFailure.server
+                }
             } catch {
-                throw (error as NSError).code == AuthErrorCode.requiresRecentLogin.rawValue
-                    ? DeleteFailure.needsRecentLogin
-                    : DeleteFailure.server
+                throw DeleteFailure.server
             }
         }
         wipeLocalData()
+    }
+
+    /// Redemande ses identifiants à l'utilisateur, et traduit ce qui peut en
+    /// sortir : refermer la feuille n'est pas une panne, et se tromper de
+    /// compte non plus.
+    private func refreshLogin(of user: User) async throws {
+        do {
+            try await Reauthentication.refresh(user)
+        } catch Reauthentication.Failure.cancelled {
+            throw DeleteFailure.cancelled
+        } catch let error where (error as NSError).code == AuthErrorCode.userMismatch.rawValue {
+            throw DeleteFailure.wrongAccount
+        } catch {
+            throw DeleteFailure.needsRecentLogin
+        }
     }
 
     /// Vide l'appareil. Toujours possible, sans aller sur le réseau : c'est la

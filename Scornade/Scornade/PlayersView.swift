@@ -192,10 +192,11 @@ struct AccountView: View {
 
     /// Lance la suppression et rapporte ce qui s'est passé.
     ///
-    /// Le cas courant de l'échec n'est pas une panne : Firebase n'efface un
-    /// compte que peu après une connexion, et une session restaurée au
-    /// lancement ne l'est jamais. L'utilisateur doit donc savoir quoi faire —
-    /// se reconnecter — au lieu de voir son écran se vider pour rien.
+    /// La suppression demande d'elle-même une reconnexion quand Firebase
+    /// l'exige, ce qui est le cas courant. Reste à dire les trois façons dont
+    /// cette reconnexion peut ne pas aboutir — elle est refermée, elle porte
+    /// sur un autre compte, elle ne suffit pas — chacune appelant un geste
+    /// différent.
     private func deleteEverything() {
         isDeleting = true
         // `@MainActor` explicite : la tâche écrit dans l'état de la vue, comme
@@ -203,9 +204,17 @@ struct AccountView: View {
         Task { @MainActor in
             do {
                 try await store.deleteAllData()
+            } catch Store.DeleteFailure.cancelled {
+                deleteError = String(
+                    localized: "Rien n'a été effacé : la reconnexion n'a pas été menée à son terme.",
+                    locale: locale)
+            } catch Store.DeleteFailure.wrongAccount {
+                deleteError = String(
+                    localized: "Ce n'est pas le compte ouvert dans l'application. Recommencez en choisissant le même compte.",
+                    locale: locale)
             } catch Store.DeleteFailure.needsRecentLogin {
                 deleteError = String(
-                    localized: "Par sécurité, un compte ne peut être supprimé que peu après une connexion. Reconnectez-vous, puis relancez la suppression.",
+                    localized: "La reconnexion n'a pas abouti. Réessayez.",
                     locale: locale)
             } catch {
                 deleteError = String(
