@@ -970,6 +970,26 @@ function screenPlayers() {
 }
 
 /**
+ * Ce qu'il faut dire quand la suppression n'a pas abouti.
+ *
+ * Elle échouait en silence, et l'écran annonçait « Données supprimées » dans
+ * tous les cas. Le message doit donc dire ce qui reste, et quoi faire.
+ */
+function wipeFailure(e) {
+  if (e?.dataDeleted) {
+    return "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. "
+      + "Reconnectez-vous, puis relancez la suppression.";
+  }
+  if (e?.code === "auth/popup-blocked") {
+    return "Rien n'a été effacé : autorisez la fenêtre de reconnexion, puis relancez la suppression.";
+  }
+  if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") {
+    return "Rien n'a été effacé : la reconnexion n'a pas été menée à son terme.";
+  }
+  return "Rien n'a été effacé : la suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez.";
+}
+
+/**
  * Les parties terminées, de la plus récente à la plus ancienne.
  *
  * Sans cet écran, une partie sortait de l'interface dès qu'on la quittait :
@@ -1530,7 +1550,10 @@ export function bindEvents() {
         break;
       case "wipe": {
         if (!confirm("Effacer définitivement vos joueurs, vos parties et votre compte ?")) return;
-        S.deleteEverything().finally(() => { toast("Données supprimées."); go({ screen: "home" }); });
+        S.deleteEverything().then(
+          () => { toast("Données supprimées."); go({ screen: "home" }); },
+          (e) => { alert(wipeFailure(e)); render(); },
+        );
         break;
       }
 

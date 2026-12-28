@@ -1,0 +1,95 @@
+// La suppression de compte, côté site.
+//
+// Ces essais tiennent une promesse écrite dans la politique de confidentialité
+// publiée : « Cette action efface immédiatement et irréversiblement vos joueurs
+// et vos parties […] et, si vous avez un compte, sur le serveur ainsi que le
+// compte lui-même. » Ce qui compte ici n'est donc pas seulement qu'elle
+// réussisse, mais qu'elle ne fasse jamais croire à une réussite.
+//
+// Le cas qui a motivé ces essais : l'écran annonçait « Données supprimées »
+// même quand le serveur avait refusé.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+// `store.js` est écrit pour un navigateur : il lui faut un localStorage.
+globalThis.localStorage = (() => {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+    clear: () => m.clear(),
+  };
+})();
+
+const S = await import("../docs/assets/store.js");
+
+/** Un compte ouvert, deux joueurs, une partie, et une synchronisation donnée. */
+function poser({ user = { id: "u1", name: "Jimmy", mode: "google" }, deleteAll } = {}) {
+  localStorage.clear();
+  S.state.user = user;
+  S.state.players = [{ id: "p1", name: "Manon" }, { id: "p2", name: "Rémi" }];
+  S.state.sessions = [{ id: "s1", game: "belote" }];
+  S.state.sync = deleteAll ? { deleteAll, push() {}, stop() {}, forget() {} } : null;
+  const space = user ? user.id : "guest";
+  localStorage.setItem(`sm.players.${space}`, JSON.stringify(S.state.players));
+  localStorage.setItem(`sm.sessions.${space}`, JSON.stringify(S.state.sessions));
+  localStorage.setItem("sm.user", JSON.stringify(user));
+  return space;
+}
+
+const videEnLocal = (space) =>
+  S.state.players.length === 0 &&
+  S.state.sessions.length === 0 &&
+  S.state.user === null &&
+  localStorage.getItem(`sm.players.${space}`) === null &&
+  localStorage.getItem(`sm.sessions.${space}`) === null &&
+  localStorage.getItem("sm.user") === null;
+
+test("sans compte, l'effacement local suffit et n'échoue pas", async () => {
+  const space = poser({ user: null, deleteAll: null });
+  await S.deleteEverything();
+  assert.ok(videEnLocal(space), "l'appareil doit être vidé");
+});
+
+test("le serveur accepte : tout est effacé des deux côtés", async () => {
+  let appele = 0;
+  const space = poser({ deleteAll: async () => { appele++; } });
+  await S.deleteEverything();
+  assert.equal(appele, 1, "le serveur doit être sollicité une fois");
+  assert.ok(videEnLocal(space), "l'appareil doit être vidé");
+  assert.equal(S.state.sync, null);
+});
+
+test("le serveur refuse avant d'effacer : rien ne bouge, et l'erreur remonte", async () => {
+  const space = poser({
+    deleteAll: async () => {
+      const e = new Error("refus");
+      e.code = "auth/popup-closed-by-user";
+      e.dataDeleted = false;
+      throw e;
+    },
+  });
+  await assert.rejects(() => S.deleteEverything(), /refus/);
+  assert.equal(S.state.players.length, 2, "les joueurs doivent rester");
+  assert.equal(S.state.sessions.length, 1, "les parties doivent rester");
+  assert.ok(S.state.user, "le compte doit rester ouvert");
+  assert.equal(localStorage.getItem(`sm.players.${space}`) !== null, true,
+               "le stockage local ne doit pas être touché");
+});
+
+test("les documents sont partis mais pas le compte : l'appareil est vidé et l'erreur remonte", async () => {
+  // Sans cela, les parties resteraient ici et le prochain envoi les
+  // renverrait sur le serveur dont elles viennent d'être retirées.
+  const space = poser({
+    deleteAll: async () => {
+      const e = new Error("compte récalcitrant");
+      e.code = "auth/requires-recent-login";
+      e.dataDeleted = true;
+      throw e;
+    },
+  });
+  await assert.rejects(() => S.deleteEverything(), /récalcitrant/);
+  assert.ok(videEnLocal(space), "l'appareil doit tout de même être vidé");
+});

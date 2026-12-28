@@ -121,16 +121,28 @@ function watchCatalog() {
 
 // --- Connexion ------------------------------------------------------------
 
+/** Le fournisseur qui correspond à un `providerId` Firebase. */
+function providerFor(providerId) {
+  if (providerId === "apple.com") {
+    const provider = new mods.OAuthProvider("apple.com");
+    provider.addScope("email");
+    provider.addScope("name");
+    return provider;
+  }
+  return new mods.GoogleAuthProvider();
+}
+
 async function signInGoogle() {
-  const provider = new mods.GoogleAuthProvider();
-  await mods.signInWithPopup(auth, provider);
+  await mods.signInWithPopup(auth, providerFor("google.com"));
 }
 
 async function signInApple() {
-  const provider = new mods.OAuthProvider("apple.com");
-  provider.addScope("email");
-  provider.addScope("name");
-  await mods.signInWithPopup(auth, provider);
+  await mods.signInWithPopup(auth, providerFor("apple.com"));
+}
+
+/** Refait la connexion du compte ouvert, avec son propre fournisseur. */
+async function reauthenticate(user) {
+  await mods.reauthenticateWithPopup(user, providerFor(user.providerData[0]?.providerId));
 }
 
 async function doSignOut() {
@@ -282,22 +294,83 @@ async function push(current) {
   try { await batch.commit(); } catch { /* Firestore rejouera au retour du réseau */ }
 }
 
-/** Supprime les documents puis le compte lui-même. */
+/** Firebase refuse d'effacer un compte dont la connexion remonte à plus de
+ *  cinq minutes. On vérifie avec une marge. */
+const RECENT_LOGIN_MS = 4 * 60 * 1000;
+
+/**
+ * Échec de la suppression, avec ce qui est déjà parti.
+ *
+ * L'écran doit pouvoir le dire sans mentir dans un sens ni dans l'autre :
+ * « rien n'a été effacé » est faux dès que les documents sont partis.
+ */
+class DeleteFailed extends Error {
+  constructor(cause, dataDeleted) {
+    super("deleteAll");
+    this.name = "DeleteFailed";
+    this.cause = cause;
+    this.code = cause?.code || "";
+    this.dataDeleted = dataDeleted;
+  }
+}
+
+/**
+ * S'assure que la connexion est assez récente pour que Firebase accepte
+ * d'effacer le compte, en la refaisant s'il le faut.
+ *
+ * Une session restaurée au lancement ne l'est jamais : sans cette étape, la
+ * suppression du compte échouait pour presque tout le monde. Elle a lieu avant
+ * le moindre effacement, pour que le geste reste entier — si la reconnexion
+ * n'aboutit pas, ni les parties ni le compte n'ont bougé.
+ */
+async function ensureRecentLogin(user) {
+  let authTime = 0;
+  try {
+    authTime = Date.parse((await user.getIdTokenResult()).authTime) || 0;
+  } catch { /* jeton illisible : on refait la connexion, c'est le cas sûr */ }
+  if (Date.now() - authTime < RECENT_LOGIN_MS) return;
+  await reauthenticate(user);
+}
+
+/**
+ * Supprime les documents, puis le compte lui-même.
+ *
+ * N'avale plus l'échec. La politique de confidentialité promet publiquement
+ * que la suppression efface le compte : un refus doit remonter jusqu'à
+ * l'écran, au lieu de laisser croire que tout est parti.
+ */
 async function deleteAll() {
   const user = auth?.currentUser;
   if (!user) return;
-  const root = mods.doc(db, "users", user.uid);
-  const batch = mods.writeBatch(db);
-  for (const name of ["players", "sessions"]) {
-    const snap = await mods.getDocs(mods.collection(root, name));
-    snap.forEach((d) => batch.delete(d.ref));
-    pushed[name].clear();
-    try { localStorage.removeItem(onServerKey(name, user.uid)); } catch { /* navigation privée */ }
-  }
+  let dataDeleted = false;
   try {
+    await ensureRecentLogin(user);
+
+    const root = mods.doc(db, "users", user.uid);
+    const batch = mods.writeBatch(db);
+    for (const name of ["players", "sessions"]) {
+      const snap = await mods.getDocs(mods.collection(root, name));
+      snap.forEach((d) => batch.delete(d.ref));
+    }
     await batch.commit();
-    await mods.deleteUser(user);
-  } catch {
-    // Firebase peut exiger une reconnexion récente avant de supprimer un compte.
+    dataDeleted = true;
+    // Les caches d'envoi ne sont vidés qu'une fois le serveur d'accord : les
+    // vider avant un échec aurait renvoyé les documents au prochain `push`.
+    for (const name of ["players", "sessions"]) {
+      pushed[name].clear();
+      try { localStorage.removeItem(onServerKey(name, user.uid)); } catch { /* navigation privée */ }
+    }
+
+    try {
+      await mods.deleteUser(user);
+    } catch (e) {
+      // Notre marge peut être plus large que celle du serveur : une dernière
+      // reconnexion plutôt qu'un compte laissé derrière.
+      if (e?.code !== "auth/requires-recent-login") throw e;
+      await reauthenticate(user);
+      await mods.deleteUser(user);
+    }
+  } catch (e) {
+    throw new DeleteFailed(e, dataDeleted);
   }
 }

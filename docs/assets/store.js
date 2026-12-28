@@ -212,17 +212,39 @@ export function signOut() {
   setUser(null);
 }
 
-/** Efface tout, localement et côté serveur. Irréversible. */
+/**
+ * Efface tout, côté serveur puis localement. Irréversible.
+ *
+ * Le serveur d'abord : s'il refuse, rien n'est effacé ici et l'erreur remonte
+ * à l'écran. L'ordre inverse vidait l'interface en laissant les parties sur le
+ * serveur, sans que personne le sache.
+ *
+ * Sans compte, `state.sync` est nul : il n'y a rien sur un serveur, et
+ * l'effacement local suffit.
+ */
 export async function deleteEverything() {
   const sync = state.sync;
+  try {
+    await sync?.deleteAll();
+  } catch (e) {
+    // Les documents sont déjà partis du serveur : les garder ici les y
+    // renverrait au prochain envoi. On vide donc quand même, et l'écran dira
+    // ce qui reste — le compte.
+    if (e?.dataDeleted) wipeLocal();
+    throw e;
+  }
+  wipeLocal();
+}
+
+/** Vide l'appareil. Toujours possible, sans aller sur le réseau. */
+function wipeLocal() {
+  const space = spaceOf(state.user);
   state.players = [];
   state.sessions = [];
   state.sync = null;
-  const space = spaceOf(state.user);
   [keyPlayers(space), keySessions(space), KEY_USER].forEach((k) => localStorage.removeItem(k));
   state.user = null;
   emit();
-  await sync?.deleteAll();
 }
 
 // --- Joueurs --------------------------------------------------------------
