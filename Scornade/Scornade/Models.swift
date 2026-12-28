@@ -123,6 +123,17 @@ struct Entrant: Identifiable, Codable, Hashable {
     var playerIds: [UUID]
 }
 
+/// Fléchettes : le résultat d'une volée.
+///
+/// Miroir de ce que `dartsThrow` renvoie côté web : `{ delta, note, advance }`.
+/// Ici le texte du message reste à l'écran, qui seul sait le localiser — d'où
+/// `bust` plutôt qu'une chaîne.
+struct DartsThrow: Equatable {
+    let delta: Int
+    let bust: Bool
+    let advance: Bool
+}
+
 struct ScoreSession: Identifiable, Codable, Hashable {
     var id = UUID()
     var gameId: String
@@ -178,6 +189,29 @@ struct ScoreSession: Identifiable, Codable, Hashable {
     var belotePending: Int {
         guard let last = beloteRounds?.last, last.isLitige else { return 0 }
         return (last.pending ?? 0) + BeloteRound.litigePoints
+    }
+
+    /// Fléchettes : ce que vaut une volée de `score` points pour ce joueur —
+    /// les points à décompter, le bust, et si la main passe.
+    ///
+    /// Même règle que `dartsThrow` côté web, et désormais au même étage. Elle
+    /// vivait dans l'écran côté iOS et dans le moteur côté web : les deux ont
+    /// divergé sans que rien ne le signale, le bust passant la main sur le
+    /// site et pas dans l'app. Une règle de jeu n'a rien à faire dans une vue.
+    ///
+    /// Renvoie `nil` si le score sort des bornes d'une volée, 0 à 180.
+    func dartsThrow(player: Int, score: Int) -> DartsThrow? {
+        guard score >= 0, score <= 180 else { return nil }
+        let remaining = total(player)
+        let next = remaining - score
+        // Impossible de finir sur 1 : une volée qui dépasse, ou qui laisse 1,
+        // est annulée. Elle ne compte pas, mais elle est jouée : les trois
+        // fléchettes sont lancées, donc la main passe.
+        if next < 0 || next == 1 {
+            return DartsThrow(delta: 0, bust: true, advance: true)
+        }
+        // La volée qui tombe à zéro finit la partie : la main ne passe pas.
+        return DartsThrow(delta: score, bust: false, advance: next > 0)
     }
 
     /// Mölkky : ce joueur est-il éliminé ?

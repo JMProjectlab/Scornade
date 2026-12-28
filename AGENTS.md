@@ -82,7 +82,7 @@ python3 -m http.server -d docs 8000      # essai local du site
 `node --test tests/` ne marche pas : cette version de Node cherche un module
 nommé `tests`. Il faut le motif `tests/*.test.mjs`.
 
-Au dernier passage : 45 tests, tous verts.
+Au dernier passage : 46 tests, tous verts.
 
 `tests/store-delete.test.mjs` tient une promesse de la politique de
 confidentialité publiée : la suppression de compte ne doit jamais annoncer une
