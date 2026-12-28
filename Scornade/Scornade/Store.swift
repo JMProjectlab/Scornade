@@ -594,7 +594,9 @@ final class Store: ObservableObject {
         case needsRecentLogin
         /// Le compte choisi à la reconnexion n'est pas celui qui est ouvert.
         case wrongAccount
-        /// Le serveur a refusé ou n'a pas répondu.
+        /// Les joueurs et les parties sont effacés, le compte non.
+        case accountOnly
+        /// Le serveur a refusé ou n'a pas répondu. Rien n'a été effacé.
         case server
     }
 
@@ -634,20 +636,36 @@ final class Store: ObservableObject {
             }
             do {
                 try await batch.commit()
+            } catch {
+                // Rien n'est parti : l'appareil garde tout.
+                throw DeleteFailure.server
+            }
+
+            do {
                 // Le compte lui-même part avec les données : c'est ce qu'exige la
                 // règle 5.1.1(v) d'Apple sur la suppression de compte depuis l'app.
                 try await user.delete()
             } catch let error where (error as NSError).code == AuthErrorCode.requiresRecentLogin.rawValue {
                 // Notre marge peut être plus large que celle du serveur : une
                 // dernière reconnexion plutôt qu'un compte laissé derrière.
-                try await refreshLogin(of: user)
                 do {
+                    try await refreshLogin(of: user)
                     try await user.delete()
                 } catch {
-                    throw DeleteFailure.server
+                    wipeLocalData()
+                    throw DeleteFailure.accountOnly
                 }
             } catch {
-                throw DeleteFailure.server
+                // Les documents, eux, sont partis — et les écouteurs Firestore,
+                // qui tournent toujours, ont déjà retiré joueurs et parties de
+                // l'écran et du cache (voir `afterServerSnapshot`). Laisser
+                // l'appareil en l'état ferait croire que rien n'a bougé : on le
+                // vide, et l'écran dit ce qui reste. Le motif du refus ne change
+                // plus le message, parce qu'il ne change pas le résultat : une
+                // reconnexion refermée après ce point n'est plus un « rien n'a
+                // été effacé ».
+                wipeLocalData()
+                throw DeleteFailure.accountOnly
             }
         }
         wipeLocalData()

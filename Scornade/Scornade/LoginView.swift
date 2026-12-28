@@ -333,6 +333,12 @@ private final class AppleReauthDelegate: NSObject,
     private var retained: AppleReauthDelegate?
     private var controller: ASAuthorizationController?
 
+    /// `@MainActor` n'est pas décoratif : une méthode `async` non isolée
+    /// n'hérite pas de l'acteur de son appelant, elle part sur l'exécuteur
+    /// générique. Sans cette annotation, `performRequests()` — qui présente une
+    /// interface — serait appelé depuis un fil d'arrière-plan. Ça compile sans
+    /// un mot, et ça ne se voit qu'à l'exécution.
+    @MainActor
     func run(_ request: ASAuthorizationAppleIDRequest) async throws -> ASAuthorization {
         try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation

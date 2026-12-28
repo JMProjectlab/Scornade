@@ -235,6 +235,17 @@
         }
       }
     },
+    "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. Reconnectez-vous, puis relancez la suppression." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your players and games have been erased, but your account could not be. Sign in again, then start the deletion over."
+          }
+        }
+      }
+    },
     "—" : {
 
     },
