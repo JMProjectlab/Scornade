@@ -23,6 +23,17 @@
         }
       }
     },
+    "La suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deletion did not go through. Check your network connection, then try again."
+          }
+        }
+      }
+    },
     "Litige — 81 partout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -136,6 +147,17 @@
         }
       }
     },
+    "Par sécurité, un compte ne peut être supprimé que peu après une connexion. Reconnectez-vous, puis relancez la suppression." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For security reasons, an account can only be deleted shortly after signing in. Sign in again, then start the deletion over."
+          }
+        }
+      }
+    },
     "Phase %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -176,6 +198,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phase laid down, and points left in hand"
+          }
+        }
+      }
+    },
+    "Suppression impossible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion failed"
+          }
+        }
+      }
+    },
+    "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. Reconnectez-vous, puis relancez la suppression." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your players and games have been erased, but your account could not be. Sign in again, then start the deletion over."
           }
         }
       }

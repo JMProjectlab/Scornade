@@ -74,12 +74,21 @@ fusion et la mise en ligne.
 ## Vérifier avant de pousser
 
 ```bash
-node --test tests/engine.test.mjs        # obligatoire si engine.js ou data.js bouge
+node --test tests/*.test.mjs             # obligatoire si engine.js, data.js ou store.js bouge
 node --check docs/assets/*.js            # syntaxe
 python3 -m http.server -d docs 8000      # essai local du site
 ```
 
-Au dernier passage : 38 tests, tous verts.
+`node --test tests/` ne marche pas : cette version de Node cherche un module
+nommé `tests`. Il faut le motif `tests/*.test.mjs`.
+
+Au dernier passage : 45 tests, tous verts.
+
+`tests/store-delete.test.mjs` tient une promesse de la politique de
+confidentialité publiée : la suppression de compte ne doit jamais annoncer une
+réussite qu'elle n'a pas obtenue. Pour l'essayer en local sans Firebase, copier
+`docs/` et remplacer la clé d'`assets/firebase-config.js` par `REMPLACER` : le
+site repasse alors en mode local.
 
 Le Swift ne se compile pas depuis une session Linux. Une PR qui touche au code
 iOS doit le signaler et laisser la vérification au Mac, avant publication d'une

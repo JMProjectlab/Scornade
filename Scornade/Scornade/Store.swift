@@ -106,8 +106,8 @@ final class Store: ObservableObject {
     private var initialPushDone = false
     private func serverIDsKey(_ kind: String, _ space: String) -> String { "sm.onServer.\(kind).\(space)" }
 
-    /// La connexion est obligatoire : sans compte Firebase authentifié, il n'y a
-    /// rien à synchroniser. Le cache local sert alors de secours hors-ligne.
+    /// Sans compte Firebase authentifié — mode local compris — il n'y a rien à
+    /// synchroniser : le stockage de l'appareil fait seul office de mémoire.
     private var syncEnabled: Bool {
         FirebaseSupport.isAvailable && Auth.auth().currentUser != nil && currentUser != nil
     }
@@ -584,13 +584,84 @@ final class Store: ObservableObject {
         save()
     }
 
+    /// Ce que la suppression n'a pas pu faire. Avant, ces deux cas étaient
+    /// avalés par un `try?` : l'écran se vidait, l'utilisateur croyait tout
+    /// effacé, et le compte restait.
+    enum DeleteFailure: Error {
+        /// Firebase n'efface un compte que si la connexion est récente. Une
+        /// session restaurée au lancement ne l'est jamais : c'est le cas
+        /// courant, pas l'exception.
+        case needsRecentLogin
+        /// Les joueurs et les parties sont effacés, le compte non.
+        case accountOnly
+        /// Le serveur a refusé ou n'a pas répondu. Rien n'a été effacé.
+        case server
+    }
+
+    /// Firebase refuse d'effacer un compte dont la connexion remonte à plus de
+    /// cinq minutes. On vérifie avec une marge, et le refus du serveur reste
+    /// rattrapé plus bas s'il tombe malgré tout.
+    private static let recentLoginWindow: TimeInterval = 4 * 60
+
     /// Efface toutes les données de l'utilisateur : joueurs, parties et compte,
     /// en local ET côté serveur. Action irréversible (exigée par Apple).
-    func deleteAllData() {
-        let ids = (players.map(\.id.uuidString), sessions.map(\.id.uuidString))
-        let wasSyncing = syncEnabled
+    ///
+    /// **L'appareil n'est vidé qu'une fois le serveur d'accord.** L'ordre
+    /// inverse — vider l'écran d'abord, tenter le serveur ensuite avec un
+    /// `try?` — faisait disparaître les parties de l'interface en les laissant
+    /// sur le serveur, et laissait le compte entier. La politique de
+    /// confidentialité promet le contraire, publiquement.
+    ///
+    /// Sans compte, il n'y a rien sur un serveur : l'effacement local suffit et
+    /// ne peut pas échouer.
+    func deleteAllData() async throws {
+        if syncEnabled, let user = Auth.auth().currentUser {
+            // La fraîcheur de la connexion se vérifie avant le premier
+            // effacement. Refuser ici laisse les parties et le compte entiers ;
+            // refuser après le lot de suppressions laisserait un compte sans
+            // données, ce que personne n'a demandé.
+            guard let authDate = try? await user.getIDTokenResult().authDate,
+                  Date().timeIntervalSince(authDate) < Self.recentLoginWindow else {
+                throw DeleteFailure.needsRecentLogin
+            }
+
+            let root = db.collection("users").document(user.uid)
+            let batch = db.batch()
+            for id in players.map(\.id.uuidString) {
+                batch.deleteDocument(root.collection("players").document(id))
+            }
+            for id in sessions.map(\.id.uuidString) {
+                batch.deleteDocument(root.collection("sessions").document(id))
+            }
+            do {
+                try await batch.commit()
+            } catch {
+                // Rien n'est parti : l'appareil garde tout.
+                throw DeleteFailure.server
+            }
+
+            do {
+                // Le compte lui-même part avec les données : c'est ce qu'exige la
+                // règle 5.1.1(v) d'Apple sur la suppression de compte depuis l'app.
+                try await user.delete()
+            } catch {
+                // Les documents, eux, sont partis — et les écouteurs Firestore,
+                // qui tournent toujours, ont déjà retiré joueurs et parties de
+                // l'écran et du cache (voir `afterServerSnapshot`). Laisser
+                // l'appareil en l'état ferait croire que rien n'a bougé : on le
+                // vide, et l'écran dit ce qui reste. Peu importe le motif du
+                // refus : le résultat, lui, est le même.
+                wipeLocalData()
+                throw DeleteFailure.accountOnly
+            }
+        }
+        wipeLocalData()
+    }
+
+    /// Vide l'appareil. Toujours possible, sans aller sur le réseau : c'est la
+    /// dernière étape, une fois le serveur d'accord.
+    private func wipeLocalData() {
         let spaceToErase = space
-        let user = Auth.auth().currentUser
 
         stopSync()
         players = []
@@ -609,18 +680,6 @@ final class Store: ObservableObject {
         }
         for key in keys {
             UserDefaults.standard.removeObject(forKey: key)
-        }
-
-        guard wasSyncing, let uid = user?.uid else { return }
-        let root = db.collection("users").document(uid)
-        Task {
-            let batch = db.batch()
-            for id in ids.0 { batch.deleteDocument(root.collection("players").document(id)) }
-            for id in ids.1 { batch.deleteDocument(root.collection("sessions").document(id)) }
-            try? await batch.commit()
-            // Le compte lui-même part avec les données : c'est ce qu'exige la
-            // règle 5.1.1(v) d'Apple sur la suppression de compte depuis l'app.
-            try? await user?.delete()
         }
     }
 

@@ -99,6 +99,10 @@ struct AccountView: View {
     @EnvironmentObject var store: Store
     @State private var showDeleteConfirm = false
     @State private var showLogin = false
+    /// Non nil quand la suppression a échoué. Elle échoue pour de bon : il faut
+    /// le dire, pas se contenter de refermer l'alerte.
+    @State private var deleteError: String?
+    @State private var isDeleting = false
     @AppStorage("sm.languagePreference") private var languagePreference = "system"
     @Environment(\.locale) private var locale
 
@@ -133,8 +137,15 @@ struct AccountView: View {
                     }
                 }
                 Button(role: .destructive) { showDeleteConfirm = true } label: {
-                    Text("Supprimer mes données")
+                    HStack {
+                        Text("Supprimer mes données")
+                        if isDeleting {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
                 }
+                .disabled(isDeleting)
             }
 
             // Apple exige un lien vers la politique de confidentialité accessible
@@ -162,13 +173,50 @@ struct AccountView: View {
         .navigationTitle("Compte")
         .nightBackground()
         .alert("Supprimer mes données ?", isPresented: $showDeleteConfirm) {
-            Button("Supprimer", role: .destructive) { store.deleteAllData() }
+            Button("Supprimer", role: .destructive) { deleteEverything() }
             Button("Annuler", role: .cancel) {}
         } message: {
             Text("Cette action efface tous vos joueurs, vos parties et votre compte, sur cet appareil et sur le serveur. Elle est irréversible.")
         }
+        .alert("Suppression impossible",
+               isPresented: Binding(get: { deleteError != nil },
+                                    set: { if !$0 { deleteError = nil } })) {
+            Button("OK") { deleteError = nil }
+        } message: {
+            Text(deleteError ?? "")
+        }
         .sheet(isPresented: $showLogin) {
             LoginView().environmentObject(store)
+        }
+    }
+
+    /// Lance la suppression et rapporte ce qui s'est passé.
+    ///
+    /// Le cas courant de l'échec n'est pas une panne : Firebase n'efface un
+    /// compte que peu après une connexion, et une session restaurée au
+    /// lancement ne l'est jamais. L'utilisateur doit donc savoir quoi faire —
+    /// se reconnecter — au lieu de voir son écran se vider pour rien.
+    private func deleteEverything() {
+        isDeleting = true
+        // `@MainActor` explicite : la tâche écrit dans l'état de la vue, comme
+        // le fait déjà la connexion dans `LoginView`.
+        Task { @MainActor in
+            do {
+                try await store.deleteAllData()
+            } catch Store.DeleteFailure.accountOnly {
+                deleteError = String(
+                    localized: "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. Reconnectez-vous, puis relancez la suppression.",
+                    locale: locale)
+            } catch Store.DeleteFailure.needsRecentLogin {
+                deleteError = String(
+                    localized: "Par sécurité, un compte ne peut être supprimé que peu après une connexion. Reconnectez-vous, puis relancez la suppression.",
+                    locale: locale)
+            } catch {
+                deleteError = String(
+                    localized: "La suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez.",
+                    locale: locale)
+            }
+            isDeleting = false
         }
     }
 
