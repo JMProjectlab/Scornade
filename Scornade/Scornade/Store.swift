@@ -594,6 +594,9 @@ final class Store: ObservableObject {
         case needsRecentLogin
         /// Le compte choisi à la reconnexion n'est pas celui qui est ouvert.
         case wrongAccount
+        /// Aucune reconnexion possible ici : pas de fenêtre à l'écran, ou une
+        /// configuration incomplète. Réessayer n'y changerait rien.
+        case reauthUnavailable
         /// Les joueurs et les parties sont effacés, le compte non.
         case accountOnly
         /// Le serveur a refusé ou n'a pas répondu. Rien n'a été effacé.
@@ -679,6 +682,8 @@ final class Store: ObservableObject {
             try await Reauthentication.refresh(user)
         } catch Reauthentication.Failure.cancelled {
             throw DeleteFailure.cancelled
+        } catch Reauthentication.Failure.unavailable {
+            throw DeleteFailure.reauthUnavailable
         } catch let error where (error as NSError).code == AuthErrorCode.userMismatch.rawValue {
             throw DeleteFailure.wrongAccount
         } catch {

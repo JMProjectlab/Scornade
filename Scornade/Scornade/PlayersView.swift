@@ -212,6 +212,10 @@ struct AccountView: View {
                 deleteError = String(
                     localized: "Ce n'est pas le compte ouvert dans l'application. Recommencez en choisissant le même compte.",
                     locale: locale)
+            } catch Store.DeleteFailure.reauthUnavailable {
+                deleteError = String(
+                    localized: "La reconnexion n'est pas possible depuis cette application. Vous pouvez supprimer votre compte depuis le site, rubrique Joueurs.",
+                    locale: locale)
             } catch Store.DeleteFailure.accountOnly {
                 deleteError = String(
                     localized: "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. Reconnectez-vous, puis relancez la suppression.",

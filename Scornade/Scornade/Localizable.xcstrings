@@ -45,6 +45,17 @@
         }
       }
     },
+    "La reconnexion n'est pas possible depuis cette application. Vous pouvez supprimer votre compte depuis le site, rubrique Joueurs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in again is not possible from this app. You can delete your account from the website, under Players."
+          }
+        }
+      }
+    },
     "La suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez." : {
       "extractionState" : "manual",
       "localizations" : {

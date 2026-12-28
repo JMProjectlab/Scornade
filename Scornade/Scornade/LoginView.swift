@@ -231,12 +231,21 @@ enum AppleNonce {
     }
 }
 
+/// La fenêtre depuis laquelle présenter une feuille système.
+///
+/// La scène au premier plan d'abord ; à défaut n'importe quelle scène de
+/// fenêtres, parce qu'un iPad peut n'en avoir aucune « active » tout en
+/// affichant l'app. Nil veut dire qu'il n'y a rien à l'écran : c'est un cas à
+/// signaler, pas à contourner.
+private func keyWindow() -> UIWindow? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    return scenes.first { $0.activationState == .foregroundActive }?.keyWindow
+        ?? scenes.compactMap(\.keyWindow).first
+}
+
 /// Contrôleur à partir duquel présenter une feuille de connexion.
 private func topViewController() -> UIViewController? {
-    let scene = UIApplication.shared.connectedScenes
-        .compactMap { $0 as? UIWindowScene }
-        .first { $0.activationState == .foregroundActive }
-    var top = scene?.keyWindow?.rootViewController
+    var top = keyWindow()?.rootViewController
     while let presented = top?.presentedViewController { top = presented }
     return top
 }
@@ -275,6 +284,10 @@ enum Reauthentication {
     }
 
     private static func appleCredential() async throws -> AuthCredential {
+        // La fenêtre est résolue avant d'ouvrir quoi que ce soit. Présenter
+        // dans une fenêtre détachée, faute de mieux, n'affiche rien et
+        // n'avertit personne : mieux vaut refuser et le dire.
+        guard let anchor = keyWindow() else { throw Failure.unavailable }
         let nonce = AppleNonce.random()
         let request = ASAuthorizationAppleIDProvider().createRequest()
         request.requestedScopes = [.fullName, .email]
@@ -282,7 +295,7 @@ enum Reauthentication {
         // clair : un jeton intercepté ne sert donc pas ailleurs.
         request.nonce = AppleNonce.sha256(nonce)
 
-        let authorization = try await AppleReauthDelegate().run(request)
+        let authorization = try await AppleReauthDelegate(anchor: anchor).run(request)
         guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential,
               let tokenData = cred.identityToken,
               let token = String(data: tokenData, encoding: .utf8) else {
@@ -332,6 +345,12 @@ private final class AppleReauthDelegate: NSObject,
     private var continuation: CheckedContinuation<ASAuthorization, Error>?
     private var retained: AppleReauthDelegate?
     private var controller: ASAuthorizationController?
+    private let anchor: ASPresentationAnchor
+
+    init(anchor: ASPresentationAnchor) {
+        self.anchor = anchor
+        super.init()
+    }
 
     /// `@MainActor` n'est pas décoratif : une méthode `async` non isolée
     /// n'hérite pas de l'acteur de son appelant, elle part sur l'exécuteur
@@ -373,9 +392,6 @@ private final class AppleReauthDelegate: NSObject,
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }?
-            .keyWindow ?? ASPresentationAnchor()
+        anchor
     }
 }
