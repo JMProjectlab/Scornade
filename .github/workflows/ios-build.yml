@@ -21,9 +21,20 @@ on:
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
 
+# Un run par référence ; le suivant annule le précédent — sauf sur `main`, où
+# chaque commit garde son build. Le 28/12/2026, trois poussées en deux minutes
+# ont fait annuler par le deuxième commit le build du premier, qui portait
+# justement un changement de ce workflow : il n'a jamais été vérifié sur `main`.
+# Sur une branche de travail, l'annulation reste souhaitable — elle libère un
+# Mac occupé pour un état déjà dépassé.
+#
+# Un run annulé ainsi se reconnaît à sa conclusion `cancelled` et à une durée
+# quelconque. À ne pas confondre avec la pénurie de machines macOS, qui donne
+# `failure` au run, `cancelled` au job, zéro étape et 15:02 pile : celle-là se
+# relance, elle ne se corrige pas.
 concurrency:
   group: ios-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
