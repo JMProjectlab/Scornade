@@ -1165,11 +1165,18 @@ const NAV = [
   ["stats", "Statistiques"],
 ];
 
+// Lien de retour vers l'atelier. La charte graphique JMprojectlab (indice F)
+// le pose comme une règle pour les produits de l'atelier : la mention en
+// toutes lettres, en lien vers la vitrine, par le mot et jamais par le sceau.
+const SITE_FOOT = `<footer class="site-foot">
+      <a href="https://jmprojectlab.fr/">Un atelier JMprojectlab</a>
+    </footer>`;
+
 export function render() {
   const root = document.getElementById("app");
 
   if (requiresSignIn()) {
-    root.innerHTML = `<div class="shell"><div class="content">${screenLogin()}</div></div>`;
+    root.innerHTML = `<div class="shell"><div class="content">${screenLogin()}${SITE_FOOT}</div></div>`;
     return;
   }
 
@@ -1201,7 +1208,7 @@ export function render() {
     `</header>`;
 
   root.innerHTML = `<div class="shell">${rail}<div style="flex:1;display:flex;flex-direction:column">
-      ${topbar}<main class="content">${body}</main></div></div>`;
+      ${topbar}<main class="content">${body}${SITE_FOOT}</main></div></div>`;
 
   const themeSelect = document.getElementById("theme-select");
   if (themeSelect) themeSelect.value = S.getTheme();
