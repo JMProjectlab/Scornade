@@ -280,6 +280,41 @@ test("Mölkky — un joueur déjà éliminé ne l'est pas une seconde fois", () 
   assert.equal(s.molkkyOut[0], true);
 });
 
+// --- Le message de résultat appartient au lancer, pas au panneau ----------
+//
+// Défaut vu le 26/12/2026 en validant image par image la vidéo Mölkky : après
+// le dépassement de Léa, « Raté ! Retour à 25 points. » restait affiché sous
+// le panneau de Hugo, qui n'avait rien raté. Le message était porté par
+// l'écran ; il est porté par le tour.
+
+test("Mölkky — dépasser 50 produit le message du retour à 25", () => {
+  const s = session({ rounds: [[46, 43, 0]] });
+  const out = E.molkkyThrow(s, 0, 12);
+  assert.equal(out.delta, -21, "46 + 12 dépasse : on retombe à 25");
+  assert.equal(out.note, "Raté ! Retour à 25 points.");
+  assert.equal(out.advance, true, "le dépassement passe la main");
+});
+
+test("le message d'un lancer ne s'affiche que pour le joueur qu'il concerne", () => {
+  const note = { player: 0, text: "Raté ! Retour à 25 points." };
+  assert.equal(E.noteForTurn(note, 0), "Raté ! Retour à 25 points.",
+    "dans le panneau de celui qui a dépassé, le message se lit");
+  assert.equal(E.noteForTurn(note, 1), null,
+    "dans le panneau du joueur suivant, il a disparu");
+  assert.equal(E.noteForTurn(null, 0), null);
+});
+
+test("fléchettes — le « Bust ! » ne suit pas la main non plus", () => {
+  // Compte à rebours : les manches cumulent les points marqués, retranchés de
+  // l'objectif. 481 marqués sur 501 laissent 20 — une volée de 60 fait bust.
+  const s = session({ direction: "countdown", target: 501, rounds: [[481, 201, 301]] });
+  assert.equal(E.total(s, 0), 20);
+  const out = E.dartsThrow(s, 0, 60);
+  assert.equal(out.note, "Bust ! La volée ne compte pas.");
+  const note = { player: 0, text: out.note };
+  assert.equal(E.noteForTurn(note, 1), null);
+});
+
 // --- Catalogue distant : ajouter un jeu -----------------------------------
 //
 // `applyCatalogOverrides` modifie `GAMES` en place. Chaque test remet donc le

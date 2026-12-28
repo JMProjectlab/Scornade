@@ -7,7 +7,7 @@ struct MolkkyScoringView: View {
 
     @State private var current = 0
     @State private var entryStr = ""
-    @State private var note: String?
+    @State private var note: TurnNote?
 
     private let quick = Array(1...12)
     private var session: ScoreSession? { store.session(id: sessionID) }
@@ -118,8 +118,10 @@ struct MolkkyScoringView: View {
                 .buttonStyle(.bordered)
                 .disabled(session.rounds.isEmpty)
             }
-            if let note {
-                Text(note).font(.caption.weight(.medium)).foregroundStyle(Color.danger)
+            // Le message appartient au lancer, donc au lanceur : sitôt la main
+            // passée, il n'a plus rien à dire dans ce panneau.
+            if let note, note.player == current {
+                Text(note.text).font(.caption.weight(.medium)).foregroundStyle(Color.danger)
             }
         }
         .padding(14)
@@ -151,7 +153,8 @@ struct MolkkyScoringView: View {
         let delta: Int
         if newTotal > 50 {
             delta = 25 - currentTotal
-            note = String(localized: "Raté ! Retour à 25 points.", locale: locale)
+            note = TurnNote(player: current,
+                            text: String(localized: "Raté ! Retour à 25 points.", locale: locale))
         } else {
             delta = score
             note = nil
@@ -187,5 +190,5 @@ struct MolkkyScoringView: View {
         session.entrants.indices.first { !session.isOut($0) } ?? 0
     }
 
-    private func resetTracking() { current = 0 }
+    private func resetTracking() { current = 0; note = nil }
 }

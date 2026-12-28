@@ -197,6 +197,20 @@ export function molkkyMiss(session, player, missed) {
   return false;
 }
 
+/**
+ * Le message de résultat d'un lancer (« Raté ! Retour à 25 points. », « Bust ! »)
+ * appartient au lancer qui l'a produit, donc au joueur qui venait de lancer —
+ * pas au panneau.
+ *
+ * `note` est `{ player, text }`. On ne rend le texte que si le joueur à qui
+ * c'est le tour est celui qu'il concerne : sitôt la main passée, il disparaît
+ * au lieu de se lire comme le raté du suivant.
+ */
+export function noteForTurn(note, player) {
+  if (!note || typeof note !== "object") return null;
+  return note.player === player ? note.text : null;
+}
+
 // --- Phase 10 -------------------------------------------------------------
 
 export const PHASE10_PHASES = [
