@@ -121,6 +121,44 @@ L'app peut dire vrai et le serveur garder des traces. Les deux se regardent.
 
 ---
 
+## Deux pannes se ressemblent, et n'ont pas la même cause
+
+Si la suppression reste en plan, tout se joue sur une distinction que l'écran
+ne donne pas tout seul : **la feuille ne s'est pas ouverte**, ou **elle s'est
+ouverte et n'a jamais rappelé l'application**. Deux causes différentes, deux
+corrections différentes.
+
+Trois gestes suffisent à les séparer.
+
+**1. Fais défiler l'écran.** C'est le signe décisif.
+
+- L'interface répond → le fil principal va bien. L'attente vient de la
+  continuation, qui n'a pas été reprise : le rappel n'est jamais arrivé.
+- Rien ne répond, l'app est figée → c'est le fil principal qui est bloqué.
+  Autre défaut, autre endroit.
+
+**2. Compte jusqu'à cinq après avoir confirmé.** Si rien n'est apparu —
+ni feuille, ni Face ID, ni alerte — la feuille n'a pas été demandée, ou le
+système a refusé de la présenter.
+
+**3. Regarde la console Xcode.** C'est pour cela qu'on lance depuis Xcode
+plutôt que par TestFlight : c'est le seul endroit où l'erreur se lit. Une
+erreur `AuthenticationServices` y apparaît quand le système refuse la demande.
+
+Si une **alerte** s'affiche, ce n'est aucune des deux : ce n'est pas une panne,
+c'est un cas prévu. Lis-la, elle nomme lequel.
+
+### Le tableau des quatre issues
+
+| Ce que tu observes | Ce que c'est |
+|---|---|
+| Rien en cinq secondes, le bouton tourne, **l'écran répond** | La feuille n'a jamais été présentée. Voir `keyWindow()` et la console. |
+| Rien, et **l'écran ne répond plus** | Le fil principal est bloqué. |
+| La feuille s'ouvre, tu vas au bout, elle se referme, **le bouton tourne toujours** | Le rappel n'est pas arrivé : continuation jamais reprise, délégué libéré trop tôt. |
+| La feuille s'ouvre et se referme **aussitôt, toute seule** | Le système a refusé la demande. L'erreur est dans la console. |
+
+---
+
 ## Si un cas échoue, par où commencer
 
 | Ce qu'on voit | Où regarder |
@@ -142,8 +180,17 @@ de compte :
 > If your app offers Sign in with Apple, you'll need to use the Sign in with
 > Apple REST API to revoke user tokens when deleting an account.
 
-Scornade supprime le compte Firebase, mais n'appelle rien de tel. Le SDK
-Firebase 12.17.0 expose pourtant ce qu'il faut :
+Scornade supprime le compte Firebase, mais n'appelle rien de tel.
+
+**Ce n'est pas une nouveauté de cette version, et c'est important pour juger
+l'urgence.** « Se connecter avec Apple » est présent depuis au moins le commit
+`8118c4c` du 22/12 — code et autorisation `com.apple.developer.applesignin`,
+identiques à aujourd'hui. La version en vente est donc passée par l'examen
+d'Apple avec cette connexion et sans révocation du jeton. Il y a un précédent
+d'acceptation : la dette est réelle, elle n'a pas bloqué jusqu'ici. Apple ne
+relève pas tout à chaque passage, ce qui ne garantit rien pour le prochain.
+
+Le SDK Firebase 12.17.0 expose pourtant ce qu'il faut :
 
 ```swift
 open func revokeToken(withAuthorizationCode authorizationCode: String) async throws
