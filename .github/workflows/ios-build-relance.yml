@@ -1,0 +1,125 @@
+# Relance « Compilation iOS » quand GitHub ne lui a attribué aucun Mac.
+#
+# Pourquoi : depuis le 22/12/2026, des runs échouent sans avoir exécuté la
+# moindre étape. GitHub l'écrit lui-même en annotation du run :
+#
+#   The job was not acquired by Runner of type hosted even after multiple
+#   attempts
+#   Due to capacity constraints, jobs targeting macOS arm64 runners may
+#   experience longer queue times.
+#
+# Sept runs entre le 22 et le 28/12, zéro avant. Le staff GitHub a reconnu la
+# pénurie le 13/12 (discussion communautaire #211885) : capacité Mac
+# supplémentaire « en janvier », retour à la normale « sur janvier-février ».
+# Ce n'est donc pas un défaut du dépôt et rien ici ne le corrige — on relance,
+# c'est tout.
+#
+# CE WORKFLOW EST TEMPORAIRE. Quand les builds iOS ne meurent plus de faim,
+# supprime-le : une CI qui se relance toute seule est une dette, tolérée ici
+# parce que la panne vient d'en face.
+#
+# Ce qu'il ne fait pas, et c'est le point important : il ne relance jamais un
+# échec réel. Le verrou n'est pas la durée ni le nombre d'étapes — une
+# annulation par `concurrency` a exactement la même forme qu'une pénurie
+# (job `cancelled`, aucun runner, zéro étape). C'est l'annotation de GitHub qui
+# les sépare, et elle est exigée.
+#
+# Vérifié avant publication, en rejouant la logique contre de vrais runs du
+# dépôt : run 52 (pénurie sur `main`) relancé ; run 1 (« Compiler l'app » en
+# échec, 8 étapes) refusé ; run 50 (annulé par `concurrency`) refusé ;
+# run 53 (succès) refusé ; tentative 3 refusée par la borne.
+
+name: Relance des builds iOS sans runner
+
+on:
+  workflow_run:
+    workflows: ["Compilation iOS"]
+    types: [completed]
+
+# Rien par défaut ; le job demande le strict nécessaire.
+permissions: {}
+
+concurrency:
+  group: relance-ios-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  relancer:
+    # `failure` seul : une annulation franche donne `cancelled` au run et sort
+    # déjà ici. La borne à deux tentatives plafonne la série à trois runs.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt <= 2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write   # relancer le run
+      checks: read     # lire les annotations
+    steps:
+      - name: Relancer si et seulement si aucun runner n'a été attribué
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+
+          skip() { echo "Pas de relance : $1"; exit 0; }
+
+          run="repos/$REPO/actions/runs/$RUN_ID"
+
+          [ "$ATTEMPT" -le 2 ] || skip "tentative $ATTEMPT, au-delà de la limite"
+
+          # Sur une branche de travail, un état déjà dépassé ne vaut pas un Mac
+          # — « Compilation iOS » annule d'ailleurs ses propres runs précédents.
+          # Sur `main`, au contraire, chaque commit garde son build : on relance
+          # même un run qui n'est plus le dernier.
+          if [ "$BRANCH" != "main" ]; then
+            dernier=$(gh api \
+              "repos/$REPO/actions/workflows/ios-build.yml/runs?branch=$BRANCH&per_page=1" \
+              --jq '.workflow_runs[0].id // empty')
+            if [ -z "$dernier" ]; then
+              skip "aucun run de « Compilation iOS » trouvé sur $BRANCH"
+            fi
+            [ "$dernier" = "$RUN_ID" ] \
+              || skip "le run $dernier a remplacé celui-ci sur $BRANCH"
+          fi
+
+          jobs=$(gh api "$run/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs')
+
+          # Un échec réel a tourné : on n'y touche jamais.
+          reels=$(echo "$jobs" \
+            | jq '[.[] | select(.conclusion=="failure" or .conclusion=="timed_out")] | length')
+          [ "$reels" -eq 0 ] || skip "$reels job(s) en échec réel"
+
+          annules=$(echo "$jobs" | jq '[.[] | select(.conclusion=="cancelled")]')
+          nb=$(echo "$annules" | jq 'length')
+          [ "$nb" -gt 0 ] || skip "aucun job annulé"
+
+          # La forme de la pénurie : aucun runner attribué, aucune étape.
+          sains=$(echo "$annules" \
+            | jq '[.[] | select((.runner_name // "") == "" and ((.steps // []) | length) == 0)] | length')
+          [ "$sains" -eq "$nb" ] || skip "un job annulé portait un runner ou des étapes"
+
+          # Le verrou décisif : GitHub le dit lui-même. Une annulation par
+          # `concurrency` ou par une personne ne porte pas cette annotation.
+          for url in $(echo "$annules" | jq -r '.[].check_run_url'); do
+            messages=$(gh api "${url#https://api.github.com/}/annotations" \
+              --jq '.[].message' 2>/dev/null || true)
+            case "$messages" in
+              *"was not acquired by Runner"*) ;;
+              *) skip "un job annulé n'a pas l'annotation de non-attribution" ;;
+            esac
+          done
+
+          echo "Pénurie confirmée sur $nb job(s), tentative $ATTEMPT."
+
+          if [ "$ATTEMPT" -eq 2 ]; then
+            echo "Deuxième tentative : pause de 180 s, le temps que des Mac se libèrent."
+            sleep 180
+          fi
+
+          gh api -X POST "$run/rerun-failed-jobs"
+          echo "Relance demandée sur $BRANCH."
