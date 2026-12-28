@@ -592,7 +592,9 @@ final class Store: ObservableObject {
         /// session restaurée au lancement ne l'est jamais : c'est le cas
         /// courant, pas l'exception.
         case needsRecentLogin
-        /// Le serveur a refusé ou n'a pas répondu.
+        /// Les joueurs et les parties sont effacés, le compte non.
+        case accountOnly
+        /// Le serveur a refusé ou n'a pas répondu. Rien n'a été effacé.
         case server
     }
 
@@ -633,13 +635,24 @@ final class Store: ObservableObject {
             }
             do {
                 try await batch.commit()
+            } catch {
+                // Rien n'est parti : l'appareil garde tout.
+                throw DeleteFailure.server
+            }
+
+            do {
                 // Le compte lui-même part avec les données : c'est ce qu'exige la
                 // règle 5.1.1(v) d'Apple sur la suppression de compte depuis l'app.
                 try await user.delete()
             } catch {
-                throw (error as NSError).code == AuthErrorCode.requiresRecentLogin.rawValue
-                    ? DeleteFailure.needsRecentLogin
-                    : DeleteFailure.server
+                // Les documents, eux, sont partis — et les écouteurs Firestore,
+                // qui tournent toujours, ont déjà retiré joueurs et parties de
+                // l'écran et du cache (voir `afterServerSnapshot`). Laisser
+                // l'appareil en l'état ferait croire que rien n'a bougé : on le
+                // vide, et l'écran dit ce qui reste. Peu importe le motif du
+                // refus : le résultat, lui, est le même.
+                wipeLocalData()
+                throw DeleteFailure.accountOnly
             }
         }
         wipeLocalData()

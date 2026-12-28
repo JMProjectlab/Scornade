@@ -203,6 +203,10 @@ struct AccountView: View {
         Task { @MainActor in
             do {
                 try await store.deleteAllData()
+            } catch Store.DeleteFailure.accountOnly {
+                deleteError = String(
+                    localized: "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. Reconnectez-vous, puis relancez la suppression.",
+                    locale: locale)
             } catch Store.DeleteFailure.needsRecentLogin {
                 deleteError = String(
                     localized: "Par sécurité, un compte ne peut être supprimé que peu après une connexion. Reconnectez-vous, puis relancez la suppression.",
