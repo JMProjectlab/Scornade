@@ -92,7 +92,13 @@ site repasse alors en mode local.
 
 Le Swift ne se compile pas depuis une session Linux. Une PR qui touche au code
 iOS doit le signaler et laisser la vérification au Mac, avant publication d'une
-nouvelle version.
+nouvelle version. Le contrôle `Compilation iOS` compile sur un Mac à chaque PR
+qui touche `Scornade/**` — mais il compile, il n'exécute pas.
+
+**Toucher à la suppression de compte appelle un essai sur un vrai iPhone**, que
+la compilation ne remplace pas : une feuille de reconnexion qui ne s'ouvre
+jamais compile parfaitement. La marche à suivre est dans
+[ESSAI-SUPPRESSION-COMPTE.md](ESSAI-SUPPRESSION-COMPTE.md).
 
 ## Ce que ce dépôt attend encore
 
