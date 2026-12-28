@@ -23,6 +23,39 @@
         }
       }
     },
+    "Ce n'est pas le compte ouvert dans l'application. Recommencez en choisissant le même compte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not the account signed in to the app. Start over and choose the same account."
+          }
+        }
+      }
+    },
+    "La reconnexion n'a pas abouti. Réessayez." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in again did not work. Please try again."
+          }
+        }
+      }
+    },
+    "La reconnexion n'est pas possible depuis cette application. Vous pouvez supprimer votre compte depuis le site, rubrique Joueurs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in again is not possible from this app. You can delete your account from the website, under Players."
+          }
+        }
+      }
+    },
     "La suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -147,17 +180,6 @@
         }
       }
     },
-    "Par sécurité, un compte ne peut être supprimé que peu après une connexion. Reconnectez-vous, puis relancez la suppression." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For security reasons, an account can only be deleted shortly after signing in. Sign in again, then start the deletion over."
-          }
-        }
-      }
-    },
     "Phase %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -198,6 +220,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phase laid down, and points left in hand"
+          }
+        }
+      }
+    },
+    "Rien n'a été effacé : la reconnexion n'a pas été menée à son terme." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was erased: the sign-in was not completed."
           }
         }
       }

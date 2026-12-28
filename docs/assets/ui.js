@@ -986,6 +986,10 @@ function wipeFailure(e) {
   if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") {
     return "Rien n'a été effacé : la reconnexion n'a pas été menée à son terme.";
   }
+  if (e?.code === "auth/user-mismatch") {
+    return "Rien n'a été effacé : ce n'est pas le compte ouvert ici. "
+      + "Recommencez en choisissant le même compte.";
+  }
   return "Rien n'a été effacé : la suppression n'a pas abouti. Vérifiez votre connexion au réseau, puis réessayez.";
 }
 
