@@ -9,32 +9,38 @@
 
 name: Compilation iOS
 
+# Sur les PR seulement. Le déclencheur `push: main` a été retiré le 28/12/2026.
+# Le merge d'une PR dont la tête vient de compiler n'apprend presque rien, et
+# chaque run de `main` repiochait dans une file de Mac à sec : quatre échecs de
+# suite ce jour-là, zéro étape exécutée. `ios-release.yml` ne part que sur
+# `workflow_dispatch`, donc rien ne se publie depuis `main` sans qu'on le
+# demande — la PR reste le seul endroit où ce contrôle sert à quelque chose.
+# Pour vérifier `main` lui-même, `workflow_dispatch` est là.
 on:
   pull_request:
     paths:
       - "Scornade/**"
       - ".github/workflows/ios-build.yml"
-  push:
-    branches: [main]
-    paths:
-      - "Scornade/**"
-      - ".github/workflows/ios-build.yml"
   workflow_dispatch:
 
-# Un run par référence ; le suivant annule le précédent — sauf sur `main`, où
-# chaque commit garde son build. Le 28/12/2026, trois poussées en deux minutes
-# ont fait annuler par le deuxième commit le build du premier, qui portait
-# justement un changement de ce workflow : il n'a jamais été vérifié sur `main`.
-# Sur une branche de travail, l'annulation reste souhaitable — elle libère un
-# Mac occupé pour un état déjà dépassé.
+# Un groupe par PR, et non par référence. Avec `github.ref`, tous les commits de
+# `main` partageaient un seul groupe, et comme `cancel-in-progress` y était
+# désactivée pour que chaque commit garde son build, un run privé de Mac y
+# retenait le suivant pendant ses quinze minutes d'agonie — lequel repartait
+# alors pour quinze autres. Le 28/12/2026, le run du build 6 a attendu de 17:40
+# à 17:54 derrière le run mort du merge de la #56, avant de mourir à son tour.
+# Sans poussée sur `main`, l'arbitrage disparaît : une PR qu'on repousse n'a
+# aucune raison de garder son build périmé, donc l'annulation redevient
+# souhaitable partout. `github.sha` couvre `workflow_dispatch`, qui n'a pas de
+# PR.
 #
 # Un run annulé ainsi se reconnaît à sa conclusion `cancelled` et à une durée
 # quelconque. À ne pas confondre avec la pénurie de machines macOS, qui donne
 # `failure` au run, `cancelled` au job, zéro étape et 15:02 pile : celle-là se
 # relance, elle ne se corrige pas.
 concurrency:
-  group: ios-build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ios-build-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -43,6 +49,9 @@ jobs:
     # d'un dépôt public gratuit n'obtiennent plus de machine et sont annulés au
     # bout de quinze minutes, sans exécuter la moindre étape. Six fois entre le
     # 22 et le 24/12/2026, pendant qu'ios-release.yml, épinglé, restait sain.
+    # L'épinglage ne met pas à l'abri pour autant : la pénurie de Mac arm64
+    # que GitHub a reconnue le 13/12/2026 touche aussi `macos-15`. Vérifié le
+    # 28/12 — quatre runs tués en 15:02 pile sur ce label.
     runs-on: macos-15
     timeout-minutes: 45
     steps:
