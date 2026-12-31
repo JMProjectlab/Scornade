@@ -142,20 +142,16 @@ struct FlechettesScoringView: View {
     // MARK: Logique
 
     private func validate(_ session: ScoreSession, _ score: Int) {
-        guard score >= 0, score <= 180 else { return }
+        // La règle est dans la partie, pas ici : c'est elle qui dit ce que vaut
+        // la volée et si la main passe. Même source que `dartsThrow` côté web.
+        guard let outcome = session.dartsThrow(player: current, score: score) else { return }
         jmDismissKeyboard()
-        let remaining = session.total(current)
-        let newRemaining = remaining - score
-        if newRemaining < 0 || newRemaining == 1 {
-            // Bust : le score n'est pas décompté (impossible de finir sur 1 avec un double)
-            record(session, 0)
-            note = TurnNote(player: current,
-                            text: String(localized: "Bust ! La volée ne compte pas.", locale: locale))
-        } else {
-            record(session, score)
-            note = nil
-            if newRemaining > 0 { advance(session) }
-        }
+        record(session, outcome.delta)
+        note = outcome.bust
+            ? TurnNote(player: current,
+                       text: String(localized: "Bust ! La volée ne compte pas.", locale: locale))
+            : nil
+        if outcome.advance { advance(session) }
         entryStr = ""
     }
 

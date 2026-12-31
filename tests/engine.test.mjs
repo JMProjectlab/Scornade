@@ -304,6 +304,35 @@ test("le message d'un lancer ne s'affiche que pour le joueur qu'il concerne", ()
   assert.equal(E.noteForTurn(null, 0), null);
 });
 
+// La règle du bust a vécu à deux étages : dans `dartsThrow` côté web, dans
+// `FlechettesScoringView` côté iOS. Les deux ont divergé sans que rien ne le
+// signale — le bust passait la main sur le site, pas dans l'app. Elle est
+// maintenant dans `Models.swift` aussi ; ce test dit ce que les deux doivent
+// faire.
+
+test("fléchettes — une volée passe la main, bust compris", () => {
+  // 481 marqués sur 501 laissent 20.
+  const s = session({ direction: "countdown", target: 501, rounds: [[481, 201, 301]] });
+
+  const bust = E.dartsThrow(s, 0, 60);        // 20 - 60 < 0
+  assert.deepEqual(bust, { delta: 0, note: "Bust ! La volée ne compte pas.", advance: true },
+    "le bust ne compte pas, mais il consomme la volée : la main passe");
+
+  const laisseUn = E.dartsThrow(s, 0, 19);    // laisserait 1, impossible à finir
+  assert.equal(laisseUn.delta, 0);
+  assert.equal(laisseUn.advance, true);
+
+  const ordinaire = E.dartsThrow(s, 0, 5);    // 20 - 5 = 15
+  assert.deepEqual(ordinaire, { delta: 5, note: null, advance: true });
+
+  const sortie = E.dartsThrow(s, 0, 20);      // tombe à zéro : la partie est finie
+  assert.deepEqual(sortie, { delta: 20, note: null, advance: false },
+    "la volée qui finit la partie ne passe pas la main");
+
+  assert.equal(E.dartsThrow(s, 0, 181), null, "hors des bornes d'une volée");
+  assert.equal(E.dartsThrow(s, 0, -1), null);
+});
+
 test("fléchettes — le « Bust ! » ne suit pas la main non plus", () => {
   // Compte à rebours : les manches cumulent les points marqués, retranchés de
   // l'objectif. 481 marqués sur 501 laissent 20 — une volée de 60 fait bust.
