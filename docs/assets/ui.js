@@ -603,7 +603,7 @@ function scoringPayoo(session) {
       session.entrants.map((e, i) =>
         `<div class="row" style="border:none;padding:7px 0">
           ${avatar(e.name, e.colorIndex, true)}<span class="name">${esc(e.name)}</span>
-          <input type="number" inputmode="numeric" class="num short entry" data-i="${i}"
+          <input type="text" inputmode="numeric" class="num short entry" data-i="${i}"
             value="${esc(scratch.inputs[i])}" placeholder="0" aria-label="Points de ${esc(e.name)}"></div>`).join("") +
       `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px">
          <button class="chip fixed" data-act="payoo-fill">Compléter ${esc(session.entrants[fillIdx].name)} à 250</button>
@@ -682,10 +682,10 @@ function scoringBelote(session) {
       `<p class="hint">Points aux cartes (total 162)</p>
       <div style="display:flex;gap:12px;margin-bottom:10px">
         <div style="flex:1"><label class="field" for="b-p0">Équipe 1</label>
-          <input type="number" inputmode="numeric" class="num b-pts" id="b-p0" data-t="0"
+          <input type="text" inputmode="numeric" class="num b-pts" id="b-p0" data-t="0"
             value="${esc(f.p0)}" placeholder="0" ${f.capot !== null ? "disabled" : ""}></div>
         <div style="flex:1"><label class="field" for="b-p1">Équipe 2</label>
-          <input type="number" inputmode="numeric" class="num b-pts" id="b-p1" data-t="1"
+          <input type="text" inputmode="numeric" class="num b-pts" id="b-p1" data-t="1"
             value="${esc(f.p1)}" placeholder="0" ${f.capot !== null ? "disabled" : ""}></div>
       </div>
       <p class="note${f.capot !== null || sum === 162 ? " ok" : ""}" style="margin:0 0 12px">${
@@ -1587,6 +1587,9 @@ export function bindEvents() {
     if (el.classList.contains("entry")) {
       scratch.inputs[Number(el.dataset.i)] = el.value;
       // Papayoo affiche un compteur vivant : il faut redessiner à la frappe.
+      // Le champ doit rester type="text" (voir le champ "b-pts" ci-dessous) :
+      // sur type="number", setSelectionRange est refusé et renderKeepingFocus
+      // ne peut plus replacer le curseur, qui retombe au début du champ.
       if (session && gameOfSession(session).engine === "payoo") renderKeepingFocus();
       return;
     }
