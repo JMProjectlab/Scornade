@@ -580,12 +580,32 @@ function payooFillIndex(inputs, focus) {
   return focused ?? inputs.length - 1;
 }
 
-function scoringPayoo(session) {
-  const fin = E.isFinished(session);
-  scratch.inputs ??= session.entrants.map(() => "");
+// Le pied de la saisie : complément, compteur vivant, validation. Il dépend
+// des cases, donc il se redessine à chaque frappe — mais lui seul. Redessiner
+// l'écran entier remplaçait la case en cours de saisie, et Android rendait
+// alors le curseur au début du champ : un 83 s'inscrivait 38.
+function payooFoot(session) {
   const sum = scratch.inputs.reduce((a, v) => a + (parseInt(v, 10) || 0), 0);
   const exact = sum === E.PAYOO_ROUND_TOTAL;
   const fillIdx = payooFillIndex(scratch.inputs, scratch.entryFocus);
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px">
+       <button class="chip fixed" data-act="payoo-fill">Compléter ${esc(session.entrants[fillIdx].name)} à 250</button>
+       <span class="tab" style="font-weight:500;color:${exact ? "var(--green)" : "var(--red)"}">${sum} / 250</span>
+     </div>
+     <button class="btn primary" style="margin-top:12px" data-act="payoo-validate"
+       ${exact ? "" : "disabled"}>Valider la manche</button>
+     ${exact ? "" : `<p class="hint" style="margin:10px 0 0">Une manche distribue exactement 250 points.</p>`}`;
+}
+
+/** Redessine ce pied, sans toucher aux cases de saisie. */
+function payooRefresh(session) {
+  const foot = document.getElementById("payoo-foot");
+  if (foot) foot.innerHTML = payooFoot(session);
+}
+
+function scoringPayoo(session) {
+  const fin = E.isFinished(session);
+  scratch.inputs ??= session.entrants.map(() => "");
 
   const totals = session.entrants.map((_, i) => E.total(session, i));
   const lead = totals.indexOf(Math.min(...totals));
@@ -609,26 +629,68 @@ function scoringPayoo(session) {
           ${avatar(e.name, e.colorIndex, true)}<span class="name">${esc(e.name)}</span>
           <input type="text" inputmode="numeric" class="num short entry" data-i="${i}"
             value="${esc(scratch.inputs[i])}" placeholder="0" aria-label="Points de ${esc(e.name)}"></div>`).join("") +
-      `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px">
-         <button class="chip fixed" data-act="payoo-fill">Compléter ${esc(session.entrants[fillIdx].name)} à 250</button>
-         <span class="tab" style="font-weight:500;color:${exact ? "var(--green)" : "var(--red)"}">${sum} / 250</span>
-       </div>
-       <button class="btn primary" style="margin-top:12px" data-act="payoo-validate"
-         ${exact ? "" : "disabled"}>Valider la manche</button>
-       ${exact ? "" : `<p class="hint" style="margin:10px 0 0">Une manche distribue exactement 250 points.</p>`}
-       </div>`;
+      `<div id="payoo-foot">${payooFoot(session)}</div></div>`;
   }
 
   return { left: left + historyBlock(session, "Manches jouées", genericRows(session)), right };
 }
 
-function scoringBelote(session) {
-  const fin = E.isFinished(session);
-  const f = (scratch.belote ??= { taker: null, suit: null, p0: "", p1: "", b0: false, b1: false, capot: null });
+// Même raison qu'au Papayoo : ce pied dépend des points saisis et se redessine
+// à la frappe, mais les deux cases restent en place. Les remplacer ramenait le
+// curseur au début du champ sur Android, où 81 s'inscrivait 18.
+function beloteFoot(session) {
+  const f = scratch.belote;
   const p0 = parseInt(f.p0, 10) || 0;
   const p1 = parseInt(f.p1, 10) || 0;
   const sum = p0 + p1;
   const canValidate = f.taker !== null && f.suit !== null && (f.capot !== null || sum === 162);
+  const pending = E.belotePending(session.beloteRounds ?? []);
+
+  let out = `<p class="note${f.capot !== null || sum === 162 ? " ok" : ""}" style="margin:0 0 12px">${
+      f.capot !== null ? "Capot — points automatiques"
+        : sum === 162 ? `${p0} + ${p1} = 162 ✓` : `${p0} + ${p1} = ${sum} (doit faire 162)`}</p>
+    <p class="hint">Annonces &amp; bonus</p><div class="chips">
+      <button class="chip" data-act="b-belote" data-v="0" aria-pressed="${f.b0}">Belote É1</button>
+      <button class="chip" data-act="b-belote" data-v="1" aria-pressed="${f.b1}">Belote É2</button></div>
+    <div class="chips">
+      <button class="chip" data-act="b-capot" data-v="0" aria-pressed="${f.capot === 0}">Capot É1</button>
+      <button class="chip" data-act="b-capot" data-v="1" aria-pressed="${f.capot === 1}">Capot É2</button></div>`;
+
+  if (canValidate) {
+    const round = { takerTeam: f.taker, suit: f.suit, cardPoints: [p0, p1],
+                    belote: [f.b0, f.b1], capotTeam: f.capot, pending };
+    const d = E.beloteDeltas(round);
+    const outcome = E.beloteOutcome(round);
+    const takerName = esc(session.entrants[f.taker].name);
+    const title = {
+      fait: `${takerName} réussit son contrat ${f.suit}`,
+      litige: `Litige — 81 partout`,
+      chute: `${takerName} est dedans — chute !`,
+    }[outcome];
+    const cls = { fait: "ok", litige: "tie", chute: "ko" }[outcome];
+    out += `<div class="result ${cls}">
+      <b>${title}</b>
+      ${outcome === "litige"
+        ? `<p style="margin:0 0 6px;font-size:13px">${takerName} ne marque rien : ses ${E.BELOTE_LITIGE} points
+           sont remis en jeu pour la donne suivante, où ${pending + E.BELOTE_LITIGE} points seront en jeu.</p>`
+        : ""}
+      <div class="ln"><span>Équipe 1</span><span>+${d[0]} pts</span></div>
+      <div class="ln"><span>Équipe 2</span><span>+${d[1]} pts</span></div></div>`;
+  }
+  out += `<button class="btn primary" data-act="b-validate" ${canValidate ? "" : "disabled"}>
+    Valider la donne</button>`;
+  return out;
+}
+
+/** Redessine ce pied, sans toucher aux deux cases de saisie. */
+function beloteRefresh(session) {
+  const foot = document.getElementById("b-foot");
+  if (foot) foot.innerHTML = beloteFoot(session);
+}
+
+function scoringBelote(session) {
+  const fin = E.isFinished(session);
+  const f = (scratch.belote ??= { taker: null, suit: null, p0: "", p1: "", b0: false, b1: false, capot: null });
   // Points laissés en jeu par un litige : ils iront au camp qui gagne la donne.
   const pending = E.belotePending(session.beloteRounds ?? []);
 
@@ -692,39 +754,7 @@ function scoringBelote(session) {
           <input type="text" inputmode="numeric" class="num b-pts" id="b-p1" data-t="1"
             value="${esc(f.p1)}" placeholder="0" ${f.capot !== null ? "disabled" : ""}></div>
       </div>
-      <p class="note${f.capot !== null || sum === 162 ? " ok" : ""}" style="margin:0 0 12px">${
-        f.capot !== null ? "Capot — points automatiques"
-          : sum === 162 ? `${p0} + ${p1} = 162 ✓` : `${p0} + ${p1} = ${sum} (doit faire 162)`}</p>
-      <p class="hint">Annonces &amp; bonus</p><div class="chips">
-        <button class="chip" data-act="b-belote" data-v="0" aria-pressed="${f.b0}">Belote É1</button>
-        <button class="chip" data-act="b-belote" data-v="1" aria-pressed="${f.b1}">Belote É2</button></div>
-      <div class="chips">
-        <button class="chip" data-act="b-capot" data-v="0" aria-pressed="${f.capot === 0}">Capot É1</button>
-        <button class="chip" data-act="b-capot" data-v="1" aria-pressed="${f.capot === 1}">Capot É2</button></div>`;
-
-    if (canValidate) {
-      const round = { takerTeam: f.taker, suit: f.suit, cardPoints: [p0, p1],
-                      belote: [f.b0, f.b1], capotTeam: f.capot, pending };
-      const d = E.beloteDeltas(round);
-      const outcome = E.beloteOutcome(round);
-      const takerName = esc(session.entrants[f.taker].name);
-      const title = {
-        fait: `${takerName} réussit son contrat ${f.suit}`,
-        litige: `Litige — 81 partout`,
-        chute: `${takerName} est dedans — chute !`,
-      }[outcome];
-      const cls = { fait: "ok", litige: "tie", chute: "ko" }[outcome];
-      right += `<div class="result ${cls}">
-        <b>${title}</b>
-        ${outcome === "litige"
-          ? `<p style="margin:0 0 6px;font-size:13px">${takerName} ne marque rien : ses ${E.BELOTE_LITIGE} points
-             sont remis en jeu pour la donne suivante, où ${pending + E.BELOTE_LITIGE} points seront en jeu.</p>`
-          : ""}
-        <div class="ln"><span>Équipe 1</span><span>+${d[0]} pts</span></div>
-        <div class="ln"><span>Équipe 2</span><span>+${d[1]} pts</span></div></div>`;
-    }
-    right += `<button class="btn primary" data-act="b-validate" ${canValidate ? "" : "disabled"}>
-      Valider la donne</button></div>`;
+      <div id="b-foot">${beloteFoot(session)}</div></div>`;
   }
 
   return { left, right };
@@ -1278,10 +1308,10 @@ export function bindEvents() {
     if (!el) return;
     const act = el.dataset.act;
 
-    // Un pavé numérique mobile n'a pas de touche de retour, et
-    // `renderKeepingFocus` rend le focus au champ après chaque frappe : le
-    // clavier reste donc ouvert et recouvre le bouton « Valider ». Dès qu'une
-    // action part, on relâche le champ. Les valeurs sont déjà dans `scratch`,
+    // Un pavé numérique mobile n'a pas de touche de retour, et le champ de
+    // saisie garde le focus tant qu'on tape : le clavier reste donc ouvert et
+    // recouvre le bouton « Valider ». Dès qu'une action part, on relâche le
+    // champ. Les valeurs sont déjà dans `scratch`,
     // écrites à l'événement `input` : rien ne se perd.
     const focused = document.activeElement;
     if (focused && focused !== el && typeof focused.blur === "function") focused.blur();
@@ -1610,21 +1640,27 @@ export function bindEvents() {
 
     if (el.classList.contains("entry")) {
       scratch.inputs[Number(el.dataset.i)] = el.value;
-      // Papayoo affiche un compteur vivant : il faut redessiner à la frappe.
-      // Le champ doit rester type="text" (voir le champ "b-pts" ci-dessous) :
-      // sur type="number", setSelectionRange est refusé et renderKeepingFocus
-      // ne peut plus replacer le curseur, qui retombe au début du champ.
-      if (session && gameOfSession(session).engine === "payoo") renderKeepingFocus();
+      // Papayoo affiche un compteur vivant : seul son pied se redessine à la
+      // frappe. Redessiner l'écran remplaçait la case en cours de saisie, et
+      // le curseur ne revenait pas toujours où il était : sur l'app Android,
+      // il retombait au début du champ et 83 s'inscrivait 38.
+      if (session && gameOfSession(session).engine === "payoo") payooRefresh(session);
       return;
     }
     if (el.classList.contains("b-pts")) {
       const t = Number(el.dataset.t);
       const f = scratch.belote;
-      if (el.value === "") { f[t === 0 ? "p0" : "p1"] = ""; return; }
+      if (el.value === "") { f[t === 0 ? "p0" : "p1"] = ""; beloteRefresh(session); return; }
       const n = Math.max(0, Math.min(162, parseInt(el.value, 10) || 0));
       f[t === 0 ? "p0" : "p1"] = String(n);
       f[t === 0 ? "p1" : "p0"] = String(162 - n);   // le complément à 162 se déduit
-      renderKeepingFocus();
+      // Même raison qu'au Papayoo : les deux cases restent en place. Le
+      // complément est écrit dans celle d'en face, et la valeur saisie n'est
+      // réécrite que si elle a été bornée — 200 devient 162.
+      const other = document.getElementById(t === 0 ? "b-p1" : "b-p0");
+      if (other) other.value = f[t === 0 ? "p1" : "p0"];
+      if (String(n) !== el.value) el.value = String(n);
+      beloteRefresh(session);
       return;
     }
     if (el.classList.contains("yams-cell")) {
