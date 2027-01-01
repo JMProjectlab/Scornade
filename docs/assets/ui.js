@@ -73,11 +73,13 @@ function openSheetHTML(title, bodyHtml) {
 function openRoundEditor(session, index) {
   const round = session.rounds[index] ?? [];
   const fields = session.entrants.map((e, i) =>
-    `<label class="row" style="gap:12px">
+    `<div class="row" style="gap:12px">
       <span class="name">${esc(e.name)}</span>
+      <button class="chip fixed" data-act="flip-round-sign" data-i="${i}"
+        aria-label="Changer le signe des points de ${esc(e.name)}">±</button>
       <input class="round-edit" type="text" inputmode="numeric" data-i="${i}"
         value="${round[i] ?? 0}" aria-label="Points de ${esc(e.name)}"
-        style="width:90px;text-align:right"></label>`).join("");
+        style="width:90px;text-align:right"></div>`).join("");
 
   const detailed = (session.beloteRounds && index < session.beloteRounds.length)
     || (session.skullKingRounds && index < session.skullKingRounds.length);
@@ -337,7 +339,9 @@ function scoringGeneric(session, game) {
       session.entrants.map((e, i) =>
         `<div class="row" style="border:none;padding:7px 0">
           ${avatar(e.name, e.colorIndex, true)}<span class="name">${esc(e.name)}</span>
-          <input type="number" inputmode="numeric" class="num short entry" data-i="${i}"
+          <button class="chip fixed" data-act="flip-sign" data-i="${i}"
+            aria-label="Changer le signe des points de ${esc(e.name)}">±</button>
+          <input type="text" inputmode="numeric" class="num short entry" data-i="${i}"
             value="${esc(scratch.inputs[i])}" placeholder="0" aria-label="Points de ${esc(e.name)}"></div>`).join("") +
       `<button class="btn primary" style="margin-top:14px" data-act="validate-generic">Valider la manche</button>
        </div>`;
@@ -1340,6 +1344,26 @@ export function bindEvents() {
         S.addRound(session, scratch.inputs.map((v) => parseInt(v, 10) || 0));
         scratch.inputs = null;
         render();
+        break;
+      }
+      // Le pavé numérique d'Android n'a pas de touche « - » : sans ce bouton,
+      // un score négatif est impossible à saisir sur l'app Android, qui est ce
+      // site lancé par Chrome. iOS n'a pas le problème, son clavier de saisie
+      // générique est `numbersAndPunctuation`.
+      case "flip-sign": {
+        const i = Number(el.dataset.i);
+        const v = String(scratch.inputs[i] ?? "").trim();
+        scratch.inputs[i] = v.startsWith("-") ? v.slice(1) : `-${v}`;
+        renderKeepingFocus();
+        break;
+      }
+      case "flip-round-sign": {
+        const field = document.querySelector(`.round-edit[data-i="${el.dataset.i}"]`);
+        if (field) {
+          const v = field.value.trim();
+          field.value = v.startsWith("-") ? v.slice(1) : `-${v}`;
+          field.focus();
+        }
         break;
       }
       case "phase-done": {
