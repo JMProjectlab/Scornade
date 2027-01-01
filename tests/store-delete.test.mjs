@@ -53,6 +53,25 @@ test("sans compte, l'effacement local suffit et n'échoue pas", async () => {
   assert.ok(videEnLocal(space), "l'appareil doit être vidé");
 });
 
+// Le compte est là, la synchronisation non : ni au démarrage du site, où le SDK
+// arrive après le premier rendu, ni hors ligne, où il n'arrive jamais. Le
+// bouton « Supprimer mes données », lui, est affiché dès ce premier rendu.
+test("un compte sans synchronisation : rien n'est effacé, et l'erreur remonte", async () => {
+  const space = poser({ deleteAll: null });
+  await assert.rejects(() => S.deleteEverything(), (e) => {
+    assert.equal(e.code, "sync/unavailable", "l'écran distingue ce cas par ce code");
+    assert.equal(e.dataDeleted, false, "rien n'est parti du serveur");
+    return true;
+  });
+  assert.equal(S.state.players.length, 2, "les joueurs doivent rester");
+  assert.equal(S.state.sessions.length, 1, "les parties doivent rester");
+  assert.ok(S.state.user, "le compte doit rester ouvert");
+  assert.notEqual(localStorage.getItem(`sm.players.${space}`), null,
+                  "le stockage local ne doit pas être touché");
+  assert.notEqual(localStorage.getItem("sm.user"), null,
+                  "le compte ne doit pas être oublié : il est toujours sur le serveur");
+});
+
 test("le serveur accepte : tout est effacé des deux côtés", async () => {
   let appele = 0;
   const space = poser({ deleteAll: async () => { appele++; } });

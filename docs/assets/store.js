@@ -220,10 +220,24 @@ export function signOut() {
  * serveur, sans que personne le sache.
  *
  * Sans compte, `state.sync` est nul : il n'y a rien sur un serveur, et
- * l'effacement local suffit.
+ * l'effacement local suffit. Avec un compte, ce même `state.sync` nul dit
+ * l'inverse — le serveur est hors de portée — et la suppression est refusée
+ * plutôt qu'annoncée.
  */
 export async function deleteEverything() {
   const sync = state.sync;
+  // Un compte, mais pas de synchronisation : le SDK n'a pas fini de démarrer,
+  // ou il est injoignable. Les joueurs, les parties et le compte sont alors sur
+  // le serveur, et rien ici ne peut les y toucher. Vider l'appareil
+  // annoncerait une réussite que personne n'a obtenue — c'est exactement ce que
+  // faisait le `catch {}` d'avant, par un autre chemin. On ne touche donc à
+  // rien, et l'écran le dit.
+  if (state.user && !sync) {
+    const e = new Error("compte injoignable");
+    e.code = "sync/unavailable";
+    e.dataDeleted = false;
+    throw e;
+  }
   try {
     await sync?.deleteAll();
   } catch (e) {

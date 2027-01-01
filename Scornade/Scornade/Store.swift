@@ -601,6 +601,9 @@ final class Store: ObservableObject {
         case accountOnly
         /// Le serveur a refusé ou n'a pas répondu. Rien n'a été effacé.
         case server
+        /// Le compte existe sur le serveur, mais la session Firebase manque à
+        /// l'appel : rien n'a été effacé, et rien ne peut l'être d'ici.
+        case notConnected
     }
 
     /// Firebase refuse d'effacer un compte dont la connexion remonte à plus de
@@ -620,6 +623,18 @@ final class Store: ObservableObject {
     /// Sans compte, il n'y a rien sur un serveur : l'effacement local suffit et
     /// ne peut pas échouer.
     func deleteAllData() async throws {
+        // Un compte serveur dont la session Firebase manque à l'appel : le SDK
+        // n'a pas fini de la restaurer, elle a été perdue, ou la configuration
+        // n'est pas là. Ses joueurs, ses parties et le compte sont alors sur le
+        // serveur, et rien ici ne peut les y toucher. Sans ce refus, `syncEnabled`
+        // était simplement faux et l'appareil se vidait en annonçant une
+        // réussite que personne n'avait obtenue — le silence du `try?`, par un
+        // autre chemin. Un compte local (« Continuer sans compte ») n'est pas
+        // concerné : il n'a jamais rien déposé sur un serveur.
+        if let account = currentUser, !account.isGuest,
+           !(FirebaseSupport.isAvailable && Auth.auth().currentUser != nil) {
+            throw DeleteFailure.notConnected
+        }
         if syncEnabled, let user = Auth.auth().currentUser {
             // La fraîcheur de la connexion se règle avant le premier
             // effacement. Échouer ici laisse les parties et le compte entiers ;
