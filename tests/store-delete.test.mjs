@@ -112,3 +112,36 @@ test("les documents sont partis mais pas le compte : l'appareil est vidé et l'e
   await assert.rejects(() => S.deleteEverything(), /récalcitrant/);
   assert.ok(videEnLocal(space), "l'appareil doit tout de même être vidé");
 });
+
+// La synchronisation est là, mais la session Firebase qu'elle portait a disparu
+// depuis : jeton révoqué, identifiants changés, compte supprimé depuis un autre
+// appareil. Le SDK prévient par son écouteur, et `deleteAll` n'a plus personne à
+// qui parler — elle se terminait alors sans rien faire, et l'écran annonçait
+// « Données supprimées » pour un compte intact sur le serveur.
+test("la session a été perdue : rien n'est effacé, et l'erreur remonte", async () => {
+  let appele = 0;
+  const space = poser({ deleteAll: async () => { appele++; } });
+  S.state.sync.hasSession = () => false;
+  await assert.rejects(() => S.deleteEverything(), (e) => {
+    assert.equal(e.code, "sync/unavailable", "l'écran distingue ce cas par ce code");
+    assert.equal(e.dataDeleted, false, "rien n'est parti du serveur");
+    return true;
+  });
+  assert.equal(appele, 0, "le serveur ne doit même pas être sollicité");
+  assert.equal(S.state.players.length, 2, "les joueurs doivent rester");
+  assert.equal(S.state.sessions.length, 1, "les parties doivent rester");
+  assert.ok(S.state.user, "le compte doit rester ouvert");
+  assert.notEqual(localStorage.getItem(`sm.players.${space}`), null,
+                  "le stockage local ne doit pas être touché");
+  assert.notEqual(localStorage.getItem("sm.user"), null,
+                  "le compte ne doit pas être oublié : il est toujours sur le serveur");
+});
+
+test("la session est vivante : la suppression va jusqu'au serveur", async () => {
+  let appele = 0;
+  const space = poser({ deleteAll: async () => { appele++; } });
+  S.state.sync.hasSession = () => true;
+  await S.deleteEverything();
+  assert.equal(appele, 1, "le serveur doit être sollicité une fois");
+  assert.ok(videEnLocal(space), "l'appareil doit être vidé");
+});

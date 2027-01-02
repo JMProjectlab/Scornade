@@ -238,6 +238,22 @@ export async function deleteEverything() {
     e.dataDeleted = false;
     throw e;
   }
+  // La synchronisation est en place, mais la session Firebase qu'elle porte a
+  // pu disparaître depuis : jeton révoqué, identifiants changés, compte touché
+  // depuis un autre appareil. Le SDK prévient par son écouteur, qui oublie le
+  // compte sans défaire l'objet de synchronisation — celui-ci reste alors une
+  // coquille dont `deleteAll` n'a plus personne à qui parler. Sans ce refus
+  // elle se terminait sans rien faire, l'appareil était vidé et l'écran
+  // annonçait « Données supprimées », compte et documents intacts sur le
+  // serveur : le même mensonge que le `catch {}`, par un troisième chemin.
+  // C'est le contrôle que le Swift fait au même endroit, sur
+  // `Auth.auth().currentUser` (`DeleteFailure.notConnected`).
+  if (sync && typeof sync.hasSession === "function" && !sync.hasSession()) {
+    const e = new Error("session perdue");
+    e.code = "sync/unavailable";
+    e.dataDeleted = false;
+    throw e;
+  }
   try {
     await sync?.deleteAll();
   } catch (e) {

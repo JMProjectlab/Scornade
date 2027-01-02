@@ -83,6 +83,11 @@ export async function initFirebase() {
       startListening(user.uid);
     } else {
       stopListening();
+      // La session est partie sans passer par « Se déconnecter » : jeton
+      // révoqué, identifiants changés, compte supprimé ailleurs. Sans ce
+      // retrait, `state.sync` survivait en coquille — `signOut()` du magasin,
+      // lui, le défait déjà.
+      state.sync = null;
       setUser(null);
     }
   });
@@ -250,7 +255,14 @@ function startListening(userId) {
   unsubPlayers = listen("players");
   unsubSessions = listen("sessions");
 
-  state.sync = { push, stop: stopListening, deleteAll, forget };
+  // `hasSession` laisse le magasin vérifier, au moment du geste, que la
+  // session Firebase portée par cet objet existe toujours. Le Swift fait ce
+  // contrôle directement sur `Auth.auth().currentUser` ; ici la session est
+  // privée à ce module, donc elle s'expose.
+  state.sync = {
+    push, stop: stopListening, deleteAll, forget,
+    hasSession: () => !!auth?.currentUser,
+  };
 }
 
 /** Arrête la synchronisation du compte — mais pas l'écoute du catalogue, qui ne
@@ -341,7 +353,17 @@ async function ensureRecentLogin(user) {
  */
 async function deleteAll() {
   const user = auth?.currentUser;
-  if (!user) return;
+  // Se terminer ici sans rien dire était une réussite annoncée pour un geste
+  // jamais accompli : le magasin vidait l'appareil et l'écran affichait
+  // « Données supprimées » alors que le compte et ses documents n'avaient pas
+  // bougé du serveur. Le cas arrive quand la session a disparu après
+  // l'installation de cet objet. Le magasin le refuse désormais en amont par
+  // `hasSession` ; ce refus-ci reste la seconde barrière, au plus près du SDK.
+  if (!user) {
+    const absente = new Error("session absente");
+    absente.code = "sync/unavailable";
+    throw new DeleteFailed(absente, false);
+  }
   let dataDeleted = false;
   try {
     await ensureRecentLogin(user);
