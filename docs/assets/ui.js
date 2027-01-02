@@ -1014,6 +1014,10 @@ function wipeFailure(e) {
     return "Vos joueurs et vos parties sont effacés, mais votre compte n'a pas pu l'être. "
       + "Reconnectez-vous, puis relancez la suppression.";
   }
+  if (e?.code === "sync/unavailable") {
+    return "Rien n'a été effacé : la connexion à votre compte n'est pas établie. "
+      + "Vérifiez votre connexion au réseau, rouvrez le site, puis relancez la suppression.";
+  }
   if (e?.code === "auth/popup-blocked") {
     return "Rien n'a été effacé : autorisez la fenêtre de reconnexion, puis relancez la suppression.";
   }
