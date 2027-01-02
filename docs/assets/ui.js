@@ -313,7 +313,8 @@ function scoringGeneric(session, game) {
 
   session.entrants.forEach((e, i) => {
     const t = E.total(session, i);
-    const prog = session.target > 0 ? Math.min(1, Math.max(0, t / session.target)) : 0;
+    // Remplie vers la victoire, pas vers l'objectif : voir `E.progress`.
+    const prog = E.progress(session, i);
     const lead = fin && E.winnerIndex(session) === i;
     left += `<div class="card"${lead ? ' style="outline:1.5px solid var(--blue)"' : ""}>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
