@@ -170,6 +170,33 @@ struct ScoreSession: Identifiable, Codable, Hashable {
         return direction == .countdown ? max(0, target - sum) : sum
     }
 
+    /// Avancée d'un participant vers la victoire, de 0 à 1 : ce que remplit la
+    /// barre de progression.
+    ///
+    /// La barre ne mesure pas des points, elle dit qui est près de gagner. Aux
+    /// jeux à pénalités — `higherWins` faux : Dame de pique, 6 qui prend !,
+    /// Skyjo, Rami, Dominos, Dékal — s'approcher de l'objectif est une défaite,
+    /// et une barre remplie vers l'objectif désignait donc le perdant. Elle
+    /// contredisait le « Vainqueur » que la même carte affiche en fin de
+    /// partie, au point de faire croire la règle du jeu inversée.
+    ///
+    /// Le sens se lit dans `higherWins`, jamais dans une liste de jeux : c'est
+    /// la même valeur qui décide du vainqueur dans `winnerIndex` et du texte de
+    /// règles affiché, et les trois ne se dissocient pas.
+    ///
+    /// En compte à rebours, `total` est déjà ce qu'il reste à retrancher : la
+    /// part parcourue vaut `target - total`, et `higherWins` n'y ajoute rien.
+    func progress(_ i: Int) -> Double {
+        guard target > 0 else { return 0 }
+        let t = total(i)
+        let done: Int
+        switch direction {
+        case .countdown: done = target - t
+        case .accumulate: done = higherWins ? t : target - t
+        }
+        return min(1, max(0, Double(done) / Double(target)))
+    }
+
     /// Belote : points restés en jeu après la dernière donne, à encaisser par
     /// le camp qui remportera la suivante.
     ///

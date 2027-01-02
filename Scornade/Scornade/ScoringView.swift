@@ -78,8 +78,7 @@ struct ScoringView: View {
                 ForEach(session.entrants.indices, id: \.self) { i in
                     EntrantRow(entrant: session.entrants[i],
                                total: session.total(i),
-                               target: session.target,
-                               direction: session.direction,
+                               progress: session.progress(i),
                                isLeader: session.winnerIndex == i && session.isFinished,
                                input: binding(for: i))
                 }
@@ -172,16 +171,11 @@ struct ScoringView: View {
 struct EntrantRow: View {
     let entrant: Entrant
     let total: Int
-    let target: Int
-    let direction: ScoreDirection
+    /// Remplissage de la barre, de 0 à 1 — calculé par `ScoreSession.progress`,
+    /// qui sait seul dans quel sens ce jeu se gagne.
+    let progress: Double
     let isLeader: Bool
     @Binding var input: String
-
-    private var progress: Double {
-        guard target > 0 else { return 0 }
-        let value = direction == .countdown ? Double(target - total) : Double(total)
-        return min(1, max(0, value / Double(target)))
-    }
 
     var body: some View {
         let pair = Palette.pair(entrant.colorIndex)

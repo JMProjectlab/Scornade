@@ -104,6 +104,70 @@ test("les fléchettes comptent toujours à rebours", () => {
   assert.equal(E.winnerIndex(s), 0);
 });
 
+// --- Barre de progression -------------------------------------------------
+
+test("la barre se remplit vers la victoire, pas vers l'objectif", () => {
+  // Dame de pique : 100 points de pénalité arrêtent la partie. Le joueur à 90
+  // est au bord de la défaite — sa barre doit être la plus vide, celle du
+  // joueur à 5 la plus pleine.
+  const s = session({ target: 100, rounds: [[90, 30, 5]] });
+  assert.equal(E.progress(s, 0), 0.1);
+  assert.equal(E.progress(s, 1), 0.7);
+  assert.equal(E.progress(s, 2), 0.95);
+});
+
+test("la barre la plus pleine est celle du vainqueur", () => {
+  // L'invariant, dans les deux sens : la carte affiche « Vainqueur » sous le
+  // nom du joueur dont la barre est la plus remplie, jeu à pénalités compris.
+  for (const higherWins of [true, false]) {
+    const s = session({ target: 100, higherWins, rounds: [[100, 40, 10]] });
+    const w = E.winnerIndex(s);
+    assert.equal(w, higherWins ? 0 : 2);
+    const bars = s.entrants.map((_, i) => E.progress(s, i));
+    assert.equal(bars.indexOf(Math.max(...bars)), w,
+      `${higherWins ? "au plus haut" : "au plus bas"} total, la barre désigne un autre joueur`);
+  }
+});
+
+test("au plus haut total, la barre suit les points", () => {
+  const s = session({ target: 500, higherWins: true, rounds: [[100, 20, 0]] });
+  assert.equal(E.progress(s, 0), 0.2);
+  assert.equal(E.progress(s, 2), 0);
+});
+
+test("la barre reste bornée quand l'objectif est dépassé", () => {
+  // Un dernier coup peut faire franchir l'objectif de loin : 6 qui prend ! en
+  // met 66 en jeu par manche.
+  const s = session({ target: 66, rounds: [[200, 0, 0]] });
+  assert.equal(E.progress(s, 0), 0);
+  assert.equal(E.progress(s, 1), 1);
+
+  const haut = session({ target: 66, higherWins: true, rounds: [[200, 0, 0]] });
+  assert.equal(E.progress(haut, 0), 1);
+});
+
+test("sans objectif, il n'y a pas de barre à remplir", () => {
+  // Rebelles Princesses et Les Cinq Rois se jouent en manches : la partie
+  // s'arrête d'elle-même, et l'écran masque la barre plutôt que d'en inventer
+  // le sens. `target` reste réglable au lancement, d'où les deux cas.
+  const libre = session({ target: 0, rounds: [[14, 3, 0]] });
+  assert.equal(E.progress(libre, 0), 0);
+  assert.equal(E.progress(libre, 2), 0);
+
+  const regle = session({ target: 20, rounds: [[14, 3, 0]] });
+  assert.equal(E.progress(regle, 2), 1);
+});
+
+test("en compte à rebours, la barre suit le chemin parcouru", () => {
+  // Les fléchettes partent de 501 et retranchent : `total` est ce qu'il reste,
+  // et la barre se remplit à mesure qu'on s'approche de zéro.
+  const s = session({ direction: "countdown", target: 501, rounds: [[0, 301, 501]] });
+  assert.equal(E.progress(s, 0), 0);
+  assert.equal(E.progress(s, 1), 301 / 501);
+  assert.equal(E.progress(s, 2), 1);
+  assert.equal(E.winnerIndex(s), 2);
+});
+
 // --- Catalogue ------------------------------------------------------------
 
 test("chaque jeu du catalogue a des règles et un pictogramme qui lui est propre", () => {

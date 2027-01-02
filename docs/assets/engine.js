@@ -48,6 +48,33 @@ export function winnerIndex(session) {
   return session.higherWins ? totals.indexOf(Math.max(...totals)) : totals.indexOf(Math.min(...totals));
 }
 
+/**
+ * Avancée d'un participant vers la victoire, de 0 à 1 : ce que remplit la
+ * barre de progression.
+ *
+ * La barre ne mesure pas des points, elle dit qui est près de gagner. Aux jeux
+ * à pénalités — `higherWins` faux : Dame de pique, 6 qui prend !, Skyjo, Rami,
+ * Dominos, Dékal — s'approcher de l'objectif est une défaite, et une barre
+ * remplie vers l'objectif désignait donc le perdant. Elle contredisait le
+ * « Vainqueur » que la même carte affiche en fin de partie, au point de faire
+ * croire la règle du jeu inversée.
+ *
+ * Le sens se lit dans `higherWins`, jamais dans une liste de jeux : c'est la
+ * même valeur qui décide du vainqueur dans `winnerIndex` et du texte de règles
+ * affiché, et les trois ne se dissocient pas.
+ *
+ * En compte à rebours, `total` est déjà ce qu'il reste à retrancher : la part
+ * parcourue vaut `target - total`, et `higherWins` n'y ajoute rien.
+ */
+export function progress(session, i) {
+  if (!(session.target > 0)) return 0;
+  const t = total(session, i);
+  const done = session.direction === "countdown"
+    ? session.target - t
+    : (session.higherWins ? t : session.target - t);
+  return Math.min(1, Math.max(0, done / session.target));
+}
+
 // --- Belote : BeloteRound.deltas() ---------------------------------------
 
 /** Litige : le preneur fait exactement la moitié des 162 points. */
